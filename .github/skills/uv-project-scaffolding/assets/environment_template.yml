@@ -1,0 +1,26 @@
+# Conda base environment for projects requiring native/system toolchains.
+# Conda owns: Python version, OS/native libraries, compilers, and uv itself.
+# uv (pyproject.toml + uv.lock) owns: all pure-Python and standard-wheel dependencies.
+name: my-package-env
+channels:
+  - conda-forge
+  - nodefaults
+
+dependencies:
+  - python=3.11
+  - uv>=0.6
+  # --- Native / system toolchains (uncomment what the project requires) ---
+  # Geospatial:
+  # - gdal>=3.9
+  # - proj
+  # - geos
+  # GPU / CUDA:
+  # - cuda-toolkit=12.4
+  # - cudnn
+  # Compilers / build tools:
+  # - c-compiler
+  # - cxx-compiler
+  # - cmake
+  # Other system binaries:
+  # - ffmpeg
+  # - graphviz

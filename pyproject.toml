@@ -1,0 +1,68 @@
+[project]
+name = "foodchain"
+version = "0.1.0"
+description = "Config-driven multi-turn food chain ecosystem simulator with video rendering."
+authors = [
+    { name = "jakabetele", email = "jakabetele@gmail.com" },
+]
+license = "LicenseRef-BISL-1.0"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "imageio>=2.36,<3",
+    "imageio-ffmpeg>=0.5,<1",
+    "matplotlib>=3.9,<4",
+    "numpy>=2.0,<3",
+    "pillow>=11.0,<12",
+    "pydantic>=2.10,<3",
+    "pyyaml>=6.0.2,<7",
+]
+
+[dependency-groups]
+dev = [
+    "mypy>=1.14,<2",
+    "pytest>=8.4,<9",
+    "pytest-cov>=6,<8",
+    "pytest-mock>=3.14,<4",
+    "ruff>=0.12,<1",
+    "types-PyYAML>=6.0",
+]
+
+[project.scripts]
+foodchain = "foodchain.main:main"
+
+[build-system]
+requires = ["uv_build>=0.8,<1"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-ra --strict-markers --import-mode=importlib"
+
+[tool.coverage.run]
+source = ["foodchain"]
+omit = ["src/foodchain/utils/custom_tracing.py"]
+
+[tool.coverage.report]
+show_missing = true
+fail_under = 90
+
+[tool.ruff]
+line-length = 95
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "BLE", "UP", "RUF", "SIM", "C4", "PT"]
+ignore = ["PT018"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = false
+warn_return_any = true
+warn_unused_configs = true
+disallow_untyped_defs = true
+ignore_missing_imports = true
+explicit_package_bases = true
+namespace_packages = true
+mypy_path = "src"

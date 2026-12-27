@@ -1,0 +1,16 @@
+# Environment / module configuration consumed by pydantic.BaseModel
+root_path: "./src"
+
+rules:
+  - language: "python"
+    element: "class"
+    role: "class"
+  - language: "python"
+    element: "def"
+    role: "function"
+  - language: "typescript"
+    element: "interface"
+    role: "class"
+  - language: "typescript"
+    element: "function"
+    role: "function"
