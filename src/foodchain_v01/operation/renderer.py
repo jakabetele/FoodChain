@@ -10,14 +10,14 @@ from matplotlib.axes import Axes
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
 
-from foodchain.schema.simulation import (
+from foodchain_v01.schema.simulation import (
     RenderConfig,
     SimulationResult,
     StepSnapshot,
     VideoFormat,
 )
-from foodchain.schema.terrain import TerrainGrid
-from foodchain.utils.custom_logging import get_logger
+from foodchain_v01.schema.terrain import TerrainGrid
+from foodchain_v01.utils.custom_logging import get_logger
 
 logger = get_logger()
 

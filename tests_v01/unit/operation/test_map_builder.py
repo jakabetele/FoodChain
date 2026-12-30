@@ -7,12 +7,12 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from foodchain.operation.map_builder import (
+from foodchain_v01.operation.map_builder import (
     build_terrain_grid,
     compute_alpha_grid,
     regenerate_terrain,
 )
-from foodchain.schema.terrain import MapConfig, MapSourceType, TerrainCellSpec
+from foodchain_v01.schema.terrain import MapConfig, MapSourceType, TerrainCellSpec
 
 
 class TestBuildTerrainGrid:

@@ -1,0 +1,105 @@
+# Minimal fast YAML config shared across integration and E2E tests.
+
+map:
+  source: "uniform"
+  width: 24
+  height: 20
+  default_terrain: "grass"
+  terrains:
+    - name: "grass"
+      rgb: [0, 128, 0]
+      initial_nutrition: 0.15
+      max_nutrition: 0.15
+      regeneration_rate: 0.02
+      mobility_factor: 1.0
+    - name: "water"
+      rgb: [0, 0, 255]
+      initial_nutrition: 0.0
+      max_nutrition: 0.0
+      regeneration_rate: 0.0
+      mobility_factor: 0.25
+    - name: "rock"
+      rgb: [128, 128, 128]
+      initial_nutrition: 0.0
+      max_nutrition: 0.0
+      regeneration_rate: 0.0
+      mobility_factor: 0.0
+
+food_web:
+  lion: ["rabbit"]
+  rabbit: ["grass"]
+
+populations:
+  - count: 4
+    species:
+      name: "lion"
+      color: "orange"
+      initial_energy: 0.8
+      nutrition_value: 0.8
+      feed_range: 5.0
+      life_expectancy:
+        mean: 20.0
+        std: 2.0
+      maturity:
+        mean: 8
+        half_width: 3
+      fertility:
+        probability: 0.3
+        offspring_mean: 2.0
+        offspring_std: 0.5
+      min_energy_to_breed: 0.1
+      breeding_cost_per_offspring: 0.01
+      mobility:
+        mean: 4.0
+        std: 1.0
+      unit_energy_consumption: 0.01
+      fight_stat:
+        mean: 25.0
+        std: 2.0
+      fight_cost: 0.05
+
+  - count: 12
+    species:
+      name: "rabbit"
+      color: "gray"
+      initial_energy: 0.6
+      nutrition_value: 0.3
+      feed_range: 1.0
+      life_expectancy:
+        mean: 12.0
+        std: 2.0
+      maturity:
+        mean: 4
+        half_width: 2
+      fertility:
+        probability: 0.4
+        offspring_mean: 3.0
+        offspring_std: 0.5
+      min_energy_to_breed: 0.1
+      breeding_cost_per_offspring: 0.02
+      mobility:
+        mean: 3.0
+        std: 1.0
+      unit_energy_consumption: 0.02
+      fight_stat:
+        mean: 10.0
+        std: 1.0
+      fight_cost: 0.05
+
+simulation:
+  run_mode: "limited"
+  max_steps: 5
+  min_species: 2
+  seed: 123
+  max_move_attempts: 36
+
+render:
+  enabled: true
+  video_format: "mp4"
+  also_export_gif: false
+  export_csv: false
+  fps: 4.0
+  figsize: [6.0, 6.0]
+  dpi: 64
+  output_dir: "outputs"
+  filename_stem: "test_sim"

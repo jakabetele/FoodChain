@@ -1,336 +1,331 @@
-"""Multi-turn ecosystem simulation orchestrator and spatial interaction engine."""
+"""FoodChain v2 SoA multi-turn simulation orchestrator with streaming hooks."""
 
 import math
-import random
 import time
-from collections import defaultdict
+from collections.abc import Callable
 
 import numpy as np
 
-from foodchain.operation.biology import (
-    age_and_breed,
-    attempt_hunt,
-    graze_cell,
-    is_animal_alive,
-    move_animal,
-    spawn_population,
-)
-from foodchain.operation.map_builder import (
-    build_terrain_grid,
-    compute_alpha_grid,
-    regenerate_terrain,
-)
-from foodchain.schema.animal import AnimalState, SpeciesConfig
+from foodchain.backend.protocol import ComputeBackend
+from foodchain.backend.registry import build_species_tables, get_compute_backend
+from foodchain.operation.genetics import spawn_initial_population
+from foodchain.operation.world_builder import build_world_fields
+from foodchain.policy.protocol import PolicyBackend
+from foodchain.policy.registry import get_policy_backend
+from foodchain.schema.genetics import GenomeIndex
+from foodchain.schema.population import PopulationSoA
 from foodchain.schema.simulation import (
+    EpochMetrics,
     FoodChainConfig,
     RunMode,
     SimulationResult,
-    StepSnapshot,
     StopReason,
 )
-from foodchain.schema.terrain import TerrainGrid
+from foodchain.schema.terrain import WorldFields
 from foodchain.utils.custom_logging import get_logger
 from foodchain.utils.rng import create_rng
 
 logger = get_logger()
 
+FrameCallback = Callable[[int, PopulationSoA, WorldFields, EpochMetrics], None]
 
-def build_spatial_index(
-    animals: list[AnimalState],
-    bucket_size: int,
-) -> dict[tuple[int, int], list[AnimalState]]:
-    """
-    Partition living animals into coarse spatial grid buckets for fast range queries.
-
-    Args:
-        animals (list[AnimalState]): Current population of animals.
-        bucket_size (int): Edge length of each square spatial bucket in grid cells.
-
-    Returns:
-        dict[tuple[int, int], list[AnimalState]]: Mapping from bucket coordinates to animals.
-    """
-    buckets: dict[tuple[int, int], list[AnimalState]] = defaultdict(list)
-    effective_size = max(1, bucket_size)
-    for animal in animals:
-        if is_animal_alive(animal):
-            key = (animal.x // effective_size, animal.y // effective_size)
-            buckets[key].append(animal)
-    return buckets
+_TRACKED_TRAITS: tuple[tuple[str, GenomeIndex], ...] = (
+    ("body_mass", GenomeIndex.BODY_MASS),
+    ("base_speed", GenomeIndex.BASE_SPEED),
+    ("vision_range", GenomeIndex.VISION_RANGE),
+    ("gregariousness", GenomeIndex.GREGARIOUSNESS),
+)
 
 
-def _resolve_pair_interaction(
-    animal_a: AnimalState,
-    animal_b: AnimalState,
-    species_map: dict[str, SpeciesConfig],
-    food_web_sets: dict[str, set[str]],
-    rng: random.Random,
-) -> None:
-    """
-    Trigger a hunt when either animal belongs to the other's configured prey set.
-
-    Args:
-        animal_a (AnimalState): First interacting animal.
-        animal_b (AnimalState): Second interacting animal.
-        species_map (dict[str, SpeciesConfig]): Lookup of species configs by name.
-        food_web_sets (dict[str, set[str]]): Precomputed predator-to-prey sets.
-        rng (random.Random): Pseudo-random number generator instance.
-
-    Returns:
-        None.
-    """
-    if animal_a is animal_b or not animal_a.alive or not animal_b.alive:
-        return
-
-    if animal_b.species in food_web_sets[animal_a.species]:
-        attempt_hunt(
-            animal_a,
-            animal_b,
-            species_map[animal_a.species],
-            species_map[animal_b.species],
-            rng,
-        )
-    elif animal_a.species in food_web_sets[animal_b.species]:
-        attempt_hunt(
-            animal_b,
-            animal_a,
-            species_map[animal_b.species],
-            species_map[animal_a.species],
-            rng,
-        )
-
-
-def resolve_predation(
-    animals: list[AnimalState],
-    species_map: dict[str, SpeciesConfig],
-    food_web_sets: dict[str, set[str]],
-    rng: random.Random,
-) -> None:
-    """
-    Resolve nearest-first predator-prey interactions within each animal's feed range.
-
-    Args:
-        animals (list[AnimalState]): Shuffled living animal population for the turn.
-        species_map (dict[str, SpeciesConfig]): Lookup of species configs by name.
-        food_web_sets (dict[str, set[str]]): Precomputed predator-to-prey sets.
-        rng (random.Random): Pseudo-random number generator instance.
-
-    Returns:
-        None.
-    """
-    max_range = max((spec.feed_range for spec in species_map.values()), default=1.0)
-    bucket_size = max(1, math.ceil(max_range))
-    spatial_index = build_spatial_index(animals, bucket_size)
-
-    for animal in animals:
-        if not is_animal_alive(animal):
-            continue
-
-        feed_range = species_map[animal.species].feed_range
-        if feed_range <= 0.0:
-            continue
-
-        range_sq = feed_range * feed_range
-        bx = animal.x // bucket_size
-        by = animal.y // bucket_size
-
-        nearby: list[tuple[float, AnimalState]] = []
-        for dx in (-1, 0, 1):
-            for dy in (-1, 0, 1):
-                candidates = spatial_index.get((bx + dx, by + dy))
-                if not candidates:
-                    continue
-                for other in candidates:
-                    if other is animal or not other.alive:
-                        continue
-                    dist_sq = float((other.x - animal.x) ** 2 + (other.y - animal.y) ** 2)
-                    if dist_sq <= range_sq:
-                        nearby.append((dist_sq, other))
-
-        nearby.sort(key=lambda item: item[0])
-        for _, other in nearby:
-            if not animal.alive:
-                break
-            _resolve_pair_interaction(animal, other, species_map, food_web_sets, rng)
-
-
-def capture_snapshot(
+def compute_epoch_metrics(
     step: int,
-    animals: list[AnimalState],
-    grid: TerrainGrid,
-    configured_species: list[str],
-) -> StepSnapshot:
+    pop: PopulationSoA,
+    world: WorldFields,
+    species_names: list[str],
+    kills: int,
+    births: int,
+    contests: int,
+) -> EpochMetrics:
     """
-    Record a compact, memory-efficient snapshot of animals and terrain at a turn.
+    Summarize living species counts, biomass, events, and mean evolved traits.
 
     Args:
-        step (int): Zero-indexed simulation step number.
-        animals (list[AnimalState]): Current living animals to snapshot.
-        grid (TerrainGrid): Current terrain grid state.
-        configured_species (list[str]): Ordered list of all configured species names.
+        step (int): Zero-indexed simulation epoch number.
+        pop (PopulationSoA): Current compacted population SoA container.
+        world (WorldFields): Current environment rasters.
+        species_names (list[str]): Ordered list of configured species identifiers.
+        kills (int): Predation kills recorded during this turn.
+        births (int): Offspring born during this turn.
+        contests (int): Competitor clashes recorded during this turn.
 
     Returns:
-        StepSnapshot: Snapshot containing coordinates, counts, and terrain opacity.
+        EpochMetrics: Validated epoch metrics snapshot.
     """
-    alive_animals = [animal for animal in animals if animal.alive]
-    counts = dict.fromkeys(configured_species, 0)
-    for animal in alive_animals:
-        counts[animal.species] = counts.get(animal.species, 0) + 1
+    n = pop.count
+    species_counts: dict[str, int] = dict.fromkeys(species_names, 0)
+    mean_traits: dict[str, dict[str, float]] = {}
 
-    return StepSnapshot(
+    if n > 0:
+        alive_mask = pop.alive[:n]
+        alive_species = pop.species_id[:n][alive_mask]
+        alive_genome = pop.genome[:n][alive_mask]
+        total_animals = len(alive_species)
+
+        for s_idx, sp_name in enumerate(species_names):
+            sp_mask = alive_species == s_idx
+            cnt = int(sp_mask.sum())
+            species_counts[sp_name] = cnt
+            if cnt > 0:
+                sp_genomes = alive_genome[sp_mask]
+                mean_traits[sp_name] = {
+                    trait_name: round(float(sp_genomes[:, int(gene_idx)].mean()), 4)
+                    for trait_name, gene_idx in _TRACKED_TRAITS
+                }
+    else:
+        total_animals = 0
+
+    return EpochMetrics(
         step=step,
-        animal_species=[animal.species for animal in alive_animals],
-        animal_colors=[animal.color for animal in alive_animals],
-        animal_x=np.array([animal.x for animal in alive_animals], dtype=np.int32),
-        animal_y=np.array([animal.y for animal in alive_animals], dtype=np.int32),
-        species_counts=counts,
-        alpha_grid=compute_alpha_grid(grid),
-        total_nutrition=float(np.sum(grid.nutrition_grid, dtype=np.float64)),
+        species_counts=species_counts,
+        total_animals=total_animals,
+        total_biomass=float(np.sum(world.biomass, dtype=np.float64)),
+        total_carcass=float(np.sum(world.carcass, dtype=np.float64)),
+        kills=kills,
+        births=births,
+        contests=contests,
+        mean_traits=mean_traits,
     )
 
 
-def execute_step(
-    animals: list[AnimalState],
-    grid: TerrainGrid,
-    species_map: dict[str, SpeciesConfig],
-    food_web_sets: dict[str, set[str]],
-    rng: random.Random,
-    max_move_attempts: int,
-) -> list[AnimalState]:
+def _append_replay_slice(
+    replay_chunks: dict[str, list[np.ndarray]],
+    step_offsets: list[int],
+    pop: PopulationSoA,
+) -> None:
     """
-    Execute a single complete ecosystem simulation turn in deterministic order.
-
-    Phases: movement, predator-prey hunting, ground grazing, terrain regeneration,
-    and aging/reproduction.
+    Append compact living animal coordinates and species ids to replay buffers.
 
     Args:
-        animals (list[AnimalState]): Animals alive at the start of the turn.
-        grid (TerrainGrid): Mutable simulation terrain grid.
-        species_map (dict[str, SpeciesConfig]): Lookup of species configs by name.
-        food_web_sets (dict[str, set[str]]): Precomputed predator-to-prey sets.
-        rng (random.Random): Pseudo-random number generator instance.
-        max_move_attempts (int): Maximum directional attempts per move.
+        replay_chunks (dict[str, list[np.ndarray]]): Mutable chunk lists per array.
+        step_offsets (list[int]): Prefix offset array indexing each recorded epoch.
+        pop (PopulationSoA): Current population SoA container.
 
     Returns:
-        list[AnimalState]: Surviving animals plus newborns entering the next turn.
+        None.
     """
-    rng.shuffle(animals)
+    n = pop.count
+    if n > 0:
+        mask = pop.alive[:n]
+        xs = pop.pos_x[:n][mask].copy()
+        ys = pop.pos_y[:n][mask].copy()
+        sps = pop.species_id[:n][mask].copy()
+    else:
+        xs = np.empty(0, dtype=np.float32)
+        ys = np.empty(0, dtype=np.float32)
+        sps = np.empty(0, dtype=np.int16)
 
-    for animal in animals:
-        move_animal(
-            animal,
-            species_map[animal.species],
-            grid,
-            rng,
-            max_attempts=max_move_attempts,
-        )
-
-    resolve_predation(animals, species_map, food_web_sets, rng)
-
-    for animal in animals:
-        graze_cell(animal, grid, food_web_sets[animal.species])
-
-    regenerate_terrain(grid)
-
-    next_generation: list[AnimalState] = []
-    for animal in animals:
-        offspring = age_and_breed(animal, species_map[animal.species], rng)
-        if is_animal_alive(animal):
-            next_generation.append(animal)
-        next_generation.extend(offspring)
-
-    return next_generation
+    replay_chunks["pos_x"].append(xs)
+    replay_chunks["pos_y"].append(ys)
+    replay_chunks["species_id"].append(sps)
+    step_offsets.append(step_offsets[-1] + len(xs))
 
 
 def run_simulation(
     config: FoodChainConfig,
-    grid: TerrainGrid | None = None,
-) -> tuple[SimulationResult, TerrainGrid]:
+    *,
+    world: WorldFields | None = None,
+    backend: ComputeBackend | None = None,
+    policy: PolicyBackend | None = None,
+    on_render_epoch: FrameCallback | None = None,
+) -> tuple[SimulationResult, WorldFields, dict[str, np.ndarray] | None]:
     """
-    Run the full multi-turn food chain simulation according to validated config.
+    Execute the multi-turn FoodChain v2 simulation loop with pluggable backends.
+
+    Streams frames via on_render_epoch without retaining full raster histories in RAM
+    and logs both the start and end of every executed turn.
 
     Args:
-        config (FoodChainConfig): Top-level validated simulation configuration.
-        grid (TerrainGrid | None): Optional prebuilt terrain grid for injection/testing.
+        config (FoodChainConfig): Validated top-level FoodChain v2 configuration.
+        world (WorldFields | None): Optional prebuilt WorldFields for injection.
+        backend (ComputeBackend | None): Optional ComputeBackend override.
+        policy (PolicyBackend | None): Optional PolicyBackend override.
+        on_render_epoch (FrameCallback | None): Optional per-rendered-epoch callback.
 
     Returns:
-        tuple[SimulationResult, TerrainGrid]: Final simulation result and terrain grid.
+        tuple[SimulationResult, WorldFields, dict[str, np.ndarray] | None]:
+            Summary result, final world state, and optional compact replay arrays.
     """
-    terrain_grid = grid if grid is not None else build_terrain_grid(config.map)
+    world_fields = (
+        world if world is not None else build_world_fields(config.map, config.populations)
+    )
+    compute = (
+        backend
+        if backend is not None
+        else get_compute_backend(config.simulation.backend)
+    )
+    agent_policy = (
+        policy if policy is not None else get_policy_backend(config.simulation.policy)
+    )
+    tables = build_species_tables(config, world_fields)
     rng = create_rng(config.simulation.seed)
 
-    species_map = {entry.species.name: entry.species for entry in config.populations}
-    configured_species = [entry.species.name for entry in config.populations]
+    species_names = [entry.species.name for entry in config.populations]
     species_colors = {
-        entry.species.name: entry.species.color for entry in config.populations
-    }
-    food_web_sets = {
-        predator: set(targets) for predator, targets in config.food_web.items()
+        entry.species.name: entry.species.color_rgb for entry in config.populations
     }
 
-    animals = spawn_population(config.populations, terrain_grid, rng)
-    snapshots = [capture_snapshot(0, animals, terrain_grid, configured_species)]
+    pop = spawn_initial_population(config, world_fields, rng)
+
+    max_vision = max(
+        (entry.species.genome.vision_range.max_val for entry in config.populations),
+        default=16.0,
+    )
+    sense_bucket = max(4, math.ceil(max_vision * 0.5))
+    max_interact = max(
+        (
+            max(entry.species.attack_range, entry.species.mating_range)
+            for entry in config.populations
+        ),
+        default=4.0,
+    )
+    interact_bucket = max(2, math.ceil(max_interact))
+
+    metrics_history: list[EpochMetrics] = []
+    m0 = compute_epoch_metrics(0, pop, world_fields, species_names, 0, 0, 0)
+    metrics_history.append(m0)
+
+    replay_chunks: dict[str, list[np.ndarray]] | None = None
+    step_offsets: list[int] = [0]
+    if config.render.export_replay:
+        replay_chunks = {"pos_x": [], "pos_y": [], "species_id": []}
+        _append_replay_slice(replay_chunks, step_offsets, pop)
+
+    if on_render_epoch is not None:
+        on_render_epoch(0, pop, world_fields, m0)
 
     stop_reason = StopReason.MAX_STEPS
     steps_executed = 0
+    render_stride = config.render.render_stride
+    max_steps = config.simulation.max_steps
 
-    for step in range(1, config.simulation.max_steps + 1):
+    for step in range(1, max_steps + 1):
         turn_start = time.perf_counter()
-        logger.info(
-            "Turn %d / %d started | alive=%d",
-            step,
-            config.simulation.max_steps,
-            len(animals),
+        logger.info("Turn %d / %d started | alive=%d", step, max_steps, pop.count)
+
+        # 1. Sense environment and nearby agents -> Policy decision -> Continuous motion.
+        spatial_sense = compute.build_spatial_hash(pop, world_fields, sense_bucket)
+        observations = compute.compute_observations(
+            pop, world_fields, spatial_sense, tables
+        )
+        actions = agent_policy.decide(
+            observations,
+            pop.heading[: pop.count],
+            pop.species_id[: pop.count],
+            pop.genome[: pop.count],
+            rng,
+        )
+        compute.step_movement(
+            pop,
+            world_fields,
+            actions,
+            config.simulation.metabolism,
+            config.simulation.sub_step_size,
         )
 
-        animals = execute_step(
-            animals=animals,
-            grid=terrain_grid,
-            species_map=species_map,
-            food_web_sets=food_web_sets,
-            rng=rng,
-            max_move_attempts=config.simulation.max_move_attempts,
+        # 2. Post-movement interactions, consumption, reproduction, and ecology update.
+        spatial_act = compute.build_spatial_hash(pop, world_fields, interact_bucket)
+        inter_stats = compute.resolve_interactions(
+            pop,
+            world_fields,
+            spatial_act,
+            tables,
+            config.simulation.combat,
+            config.simulation.metabolism,
+            rng,
         )
+        compute.resolve_consumption(pop, world_fields, tables)
+        births = compute.resolve_reproduction(
+            pop,
+            world_fields,
+            spatial_act,
+            tables,
+            config.simulation.genetics,
+            config.simulation.metabolism,
+            rng,
+        )
+        compute.step_environment_and_aging(
+            pop, world_fields, config.simulation.metabolism, rng
+        )
+
         steps_executed = step
-        snapshot = capture_snapshot(step, animals, terrain_grid, configured_species)
-        snapshots.append(snapshot)
+        epoch_metrics = compute_epoch_metrics(
+            step,
+            pop,
+            world_fields,
+            species_names,
+            inter_stats.kills,
+            births,
+            inter_stats.contests,
+        )
+        metrics_history.append(epoch_metrics)
+
+        if replay_chunks is not None:
+            _append_replay_slice(replay_chunks, step_offsets, pop)
 
         living_species = sum(
-            1 for count in snapshot.species_counts.values() if count > 0
+            1 for cnt in epoch_metrics.species_counts.values() if cnt > 0
         )
         elapsed = time.perf_counter() - turn_start
         logger.info(
-            "Turn %d / %d finished in %.3fs | alive=%d | surviving_species=%d | counts=%s",
+            "Turn %d / %d finished in %.3fs | alive=%d | kills=%d | births=%d | counts=%s",
             step,
-            config.simulation.max_steps,
+            max_steps,
             elapsed,
-            len(animals),
-            living_species,
-            snapshot.species_counts,
+            epoch_metrics.total_animals,
+            inter_stats.kills,
+            births,
+            epoch_metrics.species_counts,
         )
 
-        if not animals:
+        is_final = step == max_steps
+        if epoch_metrics.total_animals == 0:
             stop_reason = StopReason.GLOBAL_EXTINCTION
-            logger.info("Global extinction reached at step %d.", step)
-            break
-
-        if (
+            logger.info("Global extinction reached at turn %d.", step)
+            is_final = True
+        elif (
             config.simulation.run_mode == RunMode.ENDLESS
             and living_species < config.simulation.min_species
         ):
             stop_reason = StopReason.MIN_SPECIES_REACHED
             logger.info(
-                "Minimum species threshold (%d) breached at step %d (remaining=%d).",
+                "Minimum species threshold (%d) breached at turn %d (remaining=%d).",
                 config.simulation.min_species,
                 step,
                 living_species,
             )
+            is_final = True
+
+        if on_render_epoch is not None and (step % render_stride == 0 or is_final):
+            on_render_epoch(step, pop, world_fields, epoch_metrics)
+
+        if is_final:
             break
 
+    replay_archive: dict[str, np.ndarray] | None = None
+    if replay_chunks is not None:
+        replay_archive = {
+            "pos_x": np.concatenate(replay_chunks["pos_x"]).astype(np.float32),
+            "pos_y": np.concatenate(replay_chunks["pos_y"]).astype(np.float32),
+            "species_id": np.concatenate(replay_chunks["species_id"]).astype(np.int16),
+            "step_offsets": np.array(step_offsets, dtype=np.int32),
+            "steps": np.array([m.step for m in metrics_history], dtype=np.int32),
+        }
+
     result = SimulationResult(
-        snapshots=snapshots,
+        metrics=metrics_history,
         species_colors=species_colors,
         steps_executed=steps_executed,
         stop_reason=stop_reason,
-        final_species_counts=snapshots[-1].species_counts,
+        final_species_counts=metrics_history[-1].species_counts,
     )
-    return result, terrain_grid
+    return result, world_fields, replay_archive

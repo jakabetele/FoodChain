@@ -1,4 +1,4 @@
-"""Pydantic data contracts for terrain definitions, map configs, and terrain grids."""
+"""Pydantic contracts for v2 multi-channel terrain specs, maps, and precomputed fields."""
 
 from enum import StrEnum
 from pathlib import Path
@@ -8,45 +8,65 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 
 class MapSourceType(StrEnum):
-    """Supported sources for constructing the simulation terrain grid."""
+    """Supported sources for constructing the multi-channel world grid."""
 
     IMAGE = "image"
     UNIFORM = "uniform"
 
 
 class TerrainCellSpec(BaseModel):
-    """Configuration defining visual and ecological properties of a terrain type."""
+    """Configuration defining food, water, mobility, and stealth of a terrain type."""
 
-    name: str = Field(description="Unique terrain identifier such as grass, water, or rock.")
+    name: str = Field(description="Unique terrain identifier (e.g., grass, water, rock).")
     rgb: tuple[int, int, int] = Field(
         description="RGB pixel tuple in [0, 255] mapped to this terrain.",
     )
-    initial_nutrition: float = Field(
+    initial_biomass: float = Field(
         ge=0.0,
-        description="Starting cell nutrition available to grazing herbivores.",
+        description="Initial plant biomass energy (EU) available on this terrain.",
     )
-    max_nutrition: float = Field(
+    max_biomass: float = Field(
         ge=0.0,
-        description="Maximum nutrition capacity for cells of this terrain.",
+        description="Carrying capacity K for logistic plant biomass regrowth.",
     )
     regeneration_rate: float = Field(
         ge=0.0,
-        description="Nutrition regenerated per turn up to max_nutrition.",
+        description="Intrinsic logistic regrowth rate r per turn.",
     )
-    mobility_factor: float = Field(
+    seed_regrowth: float = Field(
+        default=0.002,
+        ge=0.0,
+        description="Small dispersal regrowth floor preventing permanent barren lock.",
+    )
+    base_speed_mult: float = Field(
         ge=0.0,
         le=1.0,
-        description="Movement speed multiplier; 0.0 marks impassable obstacles.",
+        description="Default speed multiplier in [0, 1]; 0.0 marks impassable obstacles.",
+    )
+    base_energy_mult: float = Field(
+        default=1.0,
+        gt=0.0,
+        description="Default movement energy cost multiplier (> 0).",
+    )
+    cover: float = Field(
+        default=0.0,
+        ge=0.0,
+        le=1.0,
+        description="Terrain stealth cover factor reducing detection range.",
+    )
+    is_water: bool = Field(
+        default=False,
+        description="Whether this terrain acts as a drinkable water source.",
     )
 
     @field_validator("name")
     @classmethod
     def validate_name(cls, value: str) -> str:
         """
-        Validate and normalize the terrain name to trimmed lowercase.
+        Validate and normalize the terrain identifier to trimmed lowercase.
 
         Args:
-            value (str): Raw terrain identifier.
+            value (str): Raw terrain name string.
 
         Returns:
             str: Trimmed lowercase terrain name.
@@ -60,7 +80,7 @@ class TerrainCellSpec(BaseModel):
     @classmethod
     def validate_rgb(cls, value: tuple[int, int, int]) -> tuple[int, int, int]:
         """
-        Ensure each RGB color channel lies within [0, 255].
+        Ensure each RGB color channel lies in [0, 255].
 
         Args:
             value (tuple[int, int, int]): RGB channel triplet.
@@ -70,26 +90,26 @@ class TerrainCellSpec(BaseModel):
         """
         for channel in value:
             if channel < 0 or channel > 255:
-                raise ValueError("'rgb' channels must be integers in [0, 255].")
+                raise ValueError("'rgb' channels must lie in [0, 255].")
         return value
 
     @model_validator(mode="after")
-    def validate_nutrition_bounds(self) -> "TerrainCellSpec":
+    def validate_biomass_bounds(self) -> "TerrainCellSpec":
         """
-        Ensure initial_nutrition does not exceed max_nutrition.
+        Ensure initial_biomass does not exceed max_biomass.
 
         Returns:
             TerrainCellSpec: Validated terrain cell specification.
         """
-        if self.initial_nutrition > self.max_nutrition:
+        if self.initial_biomass > self.max_biomass:
             raise ValueError(
-                "'initial_nutrition' must be less than or equal to 'max_nutrition'."
+                "'initial_biomass' must be less than or equal to 'max_biomass'."
             )
         return self
 
 
 class MapConfig(BaseModel):
-    """Map configuration supporting PNG image palettes and uniform grids."""
+    """Map configuration supporting RGB PNG palettes and uniform grids."""
 
     source: MapSourceType = Field(
         default=MapSourceType.IMAGE,
@@ -111,9 +131,15 @@ class MapConfig(BaseModel):
         default="grass",
         description="Terrain name used to fill a uniform grid.",
     )
+    water_shore_radius: int = Field(
+        default=2,
+        ge=1,
+        le=10,
+        description="Dilation radius around water tiles defining drinkable shorelines.",
+    )
     terrains: list[TerrainCellSpec] = Field(
         min_length=1,
-        description="Available terrain definitions for the map.",
+        description="Available terrain cell specifications.",
     )
 
     @field_validator("default_terrain")
@@ -166,35 +192,78 @@ class MapConfig(BaseModel):
                 raise ValueError("'height' must be >= 1 when map source is 'uniform'.")
             if self.default_terrain not in seen_names:
                 raise ValueError(
-                    f"'default_terrain' '{self.default_terrain}' is not defined in terrains."
+                    f"'default_terrain' '{self.default_terrain}' is not in terrains."
                 )
 
         return self
 
 
-class TerrainGrid(BaseModel):
-    """Runtime vectorized 2D terrain grid indexed consistently as [y, x]."""
+class WorldFields(BaseModel):
+    """Multi-channel raster environment and precomputed mobility/navigation fields."""
 
     model_config = ConfigDict(arbitrary_types_allowed=True)
 
-    width: int = Field(ge=1, description="Grid width along the horizontal x-axis.")
-    height: int = Field(ge=1, description="Grid height along the vertical y-axis.")
+    width: int = Field(ge=1, description="World grid width along x-axis.")
+    height: int = Field(ge=1, description="World grid height along y-axis.")
+    num_species: int = Field(ge=1, description="Number of configured species layers.")
     terrain_names: list[str] = Field(description="Index-to-name terrain lookup table.")
     terrain_rgb: np.ndarray = Field(
-        description="Float32 RGB palette of shape (num_terrains, 3) in [0.0, 1.0].",
+        description="Uint8 RGB palette of shape (num_terrains, 3).",
     )
-    type_grid: np.ndarray = Field(
+    terrain_id: np.ndarray = Field(
         description="Int16 terrain index grid of shape (height, width).",
     )
-    nutrition_grid: np.ndarray = Field(
-        description="Float32 current nutrition grid of shape (height, width).",
+    biomass: np.ndarray = Field(
+        description="Float32 dynamic plant biomass grid of shape (height, width).",
     )
-    max_nutrition_grid: np.ndarray = Field(
-        description="Float32 maximum nutrition grid of shape (height, width).",
+    max_biomass: np.ndarray = Field(
+        description="Float32 carrying capacity K grid of shape (height, width).",
     )
-    regeneration_grid: np.ndarray = Field(
-        description="Float32 per-turn regeneration grid of shape (height, width).",
+    regen_rate: np.ndarray = Field(
+        description="Float32 logistic regrowth rate grid of shape (height, width).",
     )
-    mobility_grid: np.ndarray = Field(
-        description="Float32 movement multiplier grid of shape (height, width).",
+    seed_regrowth: np.ndarray = Field(
+        description="Float32 seed-dispersal floor grid of shape (height, width).",
+    )
+    cover: np.ndarray = Field(
+        description="Float32 stealth cover grid of shape (height, width) in [0, 1].",
+    )
+    carcass: np.ndarray = Field(
+        description="Float32 decaying carcass nutrition grid of shape (height, width).",
+    )
+    water_mask: np.ndarray = Field(
+        description="Bool grid marking water source tiles of shape (height, width).",
+    )
+    drinkable_mask: np.ndarray = Field(
+        description="Bool grid marking passable shoreline tiles where animals can drink.",
+    )
+    speed_mult: np.ndarray = Field(
+        description="Precomputed float32 speed multiplier of shape (S, height, width).",
+    )
+    energy_mult: np.ndarray = Field(
+        description="Precomputed float32 movement effort of shape (S, height, width).",
+    )
+    obs_dist: np.ndarray = Field(
+        description="Precomputed float32 distance to nearest obstacle (S, height, width).",
+    )
+    obs_grad_x: np.ndarray = Field(
+        description="Precomputed float32 x-normal pointing away from obstacles.",
+    )
+    obs_grad_y: np.ndarray = Field(
+        description="Precomputed float32 y-normal pointing away from obstacles.",
+    )
+    water_dist: np.ndarray = Field(
+        description="Precomputed float32 geodesic distance to drinkable shore (S, H, W).",
+    )
+    water_dir_x: np.ndarray = Field(
+        description="Precomputed float32 x-flow unit vector toward nearest shore.",
+    )
+    water_dir_y: np.ndarray = Field(
+        description="Precomputed float32 y-flow unit vector toward nearest shore.",
+    )
+    kill_heatmap: np.ndarray = Field(
+        description="Cumulative float32 predation kill density grid of shape (H, W).",
+    )
+    grazing_heatmap: np.ndarray = Field(
+        description="Cumulative float32 grazing intensity grid of shape (H, W).",
     )

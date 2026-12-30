@@ -1,4 +1,4 @@
-"""CLI entry point and session orchestrator for the FoodChain simulator."""
+"""CLI entry point and streaming session orchestrator for FoodChain v2."""
 
 import argparse
 import logging
@@ -7,15 +7,21 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from foodchain.operation.config_loader import apply_cli_overrides, load_config
+from foodchain.operation.dashboard import generate_analytics_dashboard
 from foodchain.operation.engine import run_simulation
-from foodchain.operation.exporter import export_session_csvs
-from foodchain.operation.renderer import render_simulation
+from foodchain.operation.exporter import export_session_data
+from foodchain.operation.framebuffer import AsyncVideoWriter, compose_frame
+from foodchain.schema.population import PopulationSoA
 from foodchain.schema.simulation import (
+    BackendType,
+    EpochMetrics,
     FoodChainConfig,
+    PolicyType,
     RunMode,
     SimulationResult,
     VideoFormat,
 )
+from foodchain.schema.terrain import WorldFields
 from foodchain.utils.custom_logging import get_logger
 
 logger = get_logger()
@@ -23,7 +29,7 @@ logger = get_logger()
 
 def build_arg_parser() -> argparse.ArgumentParser:
     """
-    Build the command-line argument parser for the foodchain executable.
+    Build the command-line argument parser for the FoodChain v2 CLI executable.
 
     Returns:
         argparse.ArgumentParser: Configured CLI parser with simulation and output flags.
@@ -31,34 +37,34 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="foodchain",
         description=(
-            "Run a config-driven multi-turn food chain ecosystem simulation "
-            "and generate a video of the population dynamics."
+            "Run a SoA-vectorized multi-turn food chain ecosystem simulation with "
+            "genetic inheritance, precomputed terrain fields, and async video output."
         ),
     )
     parser.add_argument(
         "--config",
         type=Path,
         default=None,
-        help="Path to a YAML simulation configuration file (defaults to bundled config).",
+        help="Path to a YAML configuration file (defaults to bundled v2 config).",
     )
     parser.add_argument(
         "--map",
         dest="map_path",
         type=Path,
         default=None,
-        help="Override terrain map with a PNG image file (e.g., data/map_v02.png).",
+        help="Override terrain map with an RGB PNG image (e.g., data/map_v02.png).",
     )
     parser.add_argument(
         "--output-dir",
         type=Path,
         default=None,
-        help="Directory where the rendered video and optional CSV files are saved.",
+        help="Directory where video, analytics dashboard, and exports are written.",
     )
     parser.add_argument(
         "--steps",
         type=int,
         default=None,
-        help="Maximum number of simulation turns to execute.",
+        help="Maximum number of simulation epochs to execute.",
     )
     parser.add_argument(
         "--mode",
@@ -71,7 +77,21 @@ def build_arg_parser() -> argparse.ArgumentParser:
         "--seed",
         type=int,
         default=None,
-        help="Integer RNG seed for deterministic, reproducible simulation runs.",
+        help="Integer RNG seed for reproducible trajectories.",
+    )
+    parser.add_argument(
+        "--backend",
+        type=BackendType,
+        choices=list(BackendType),
+        default=None,
+        help="Compute backend implementation (default: cpu_numba).",
+    )
+    parser.add_argument(
+        "--policy",
+        type=PolicyType,
+        choices=list(PolicyType),
+        default=None,
+        help="Agent movement/decision policy backend (default: utility).",
     )
     parser.add_argument(
         "--format",
@@ -79,22 +99,38 @@ def build_arg_parser() -> argparse.ArgumentParser:
         type=VideoFormat,
         choices=list(VideoFormat),
         default=None,
-        help="Primary video format to generate ('mp4' or 'gif').",
+        help="Primary video format ('mp4' or 'gif').",
     )
     parser.add_argument(
         "--gif",
         action="store_true",
-        help="Also generate an animated GIF alongside the primary MP4 video.",
+        help="Also export an animated GIF alongside primary MP4 output.",
     )
     parser.add_argument(
-        "--csv",
-        action="store_true",
-        help="Also export per-step population and animal coordinate CSV summaries.",
+        "--render-stride",
+        type=int,
+        default=None,
+        help="Render one video frame every N epochs (default: 1).",
     )
     parser.add_argument(
         "--no-video",
         action="store_true",
-        help="Run the simulation without rendering video output.",
+        help="Disable video encoding for fast parameter sweeps.",
+    )
+    parser.add_argument(
+        "--no-dashboard",
+        action="store_true",
+        help="Disable the end-of-run Matplotlib analytics PNG dashboard.",
+    )
+    parser.add_argument(
+        "--csv",
+        action="store_true",
+        help="Export per-epoch population and trait evolution metrics CSV.",
+    )
+    parser.add_argument(
+        "--replay",
+        action="store_true",
+        help="Export compact compressed .npz replay archive for offline rendering.",
     )
     parser.add_argument(
         "--log-level",
@@ -108,25 +144,77 @@ def build_arg_parser() -> argparse.ArgumentParser:
 
 def run(config: FoodChainConfig) -> tuple[SimulationResult, list[Path]]:
     """
-    Execute a full FoodChain simulation session including rendering and exports.
+    Run a complete FoodChain v2 session with async streaming video and analytics.
+
+    Streams framebuffer images directly to AsyncVideoWriter during simulation turns
+    so FFmpeg encodes in parallel, then generates the analytics dashboard and exports.
 
     Args:
-        config (FoodChainConfig): Validated top-level simulation configuration.
+        config (FoodChainConfig): Validated top-level FoodChain v2 configuration.
 
     Returns:
-        tuple[SimulationResult, list[Path]]: Simulation result and all generated paths.
+        tuple[SimulationResult, list[Path]]: Simulation result and all artifact paths.
     """
     logger.info(
-        "Starting FoodChain simulation | mode=%s | max_steps=%d | seed=%s",
+        "Starting FoodChain v2 | mode=%s | max_steps=%d | backend=%s | policy=%s | seed=%s",
         config.simulation.run_mode.value,
         config.simulation.max_steps,
+        config.simulation.backend.value,
+        config.simulation.policy.value,
         config.simulation.seed,
     )
 
-    result, grid = run_simulation(config)
+    species_colors = {
+        entry.species.name: entry.species.color_rgb for entry in config.populations
+    }
     artifacts: list[Path] = []
-    artifacts.extend(render_simulation(result, grid, config.render))
-    artifacts.extend(export_session_csvs(result, config.render))
+    streamed_metrics: list[EpochMetrics] = []
+
+    if config.render.enabled:
+        with AsyncVideoWriter(
+            output_dir=config.render.output_dir,
+            filename_stem=config.render.filename_stem,
+            video_format=config.render.video_format,
+            fps=config.render.fps,
+            also_export_gif=config.render.also_export_gif,
+            queue_size=config.render.queue_size,
+        ) as writer:
+
+            def _stream_frame(
+                _step: int,
+                pop: PopulationSoA,
+                world: WorldFields,
+                metrics: EpochMetrics,
+            ) -> None:
+                streamed_metrics.append(metrics)
+                frame = compose_frame(
+                    world=world,
+                    pop=pop,
+                    metrics_history=streamed_metrics,
+                    species_colors=species_colors,
+                    total_steps=config.simulation.max_steps,
+                    hud_height=config.render.hud_height,
+                    marker_radius=config.render.animal_marker_radius,
+                )
+                writer.submit(frame)
+
+            result, final_world, replay_data = run_simulation(
+                config, on_render_epoch=_stream_frame
+            )
+        artifacts.extend(writer.output_paths)
+    else:
+        result, final_world, replay_data = run_simulation(config)
+
+    if config.render.analytics_dashboard:
+        dash_path = (
+            config.render.output_dir
+            / f"{config.render.filename_stem}_dashboard.png"
+        )
+        artifacts.append(
+            generate_analytics_dashboard(result, final_world, dash_path)
+        )
+
+    artifacts.extend(export_session_data(result, replay_data, config.render))
 
     logger.info(
         "Completed %d turns (%s) | final_counts=%s",
@@ -139,10 +227,10 @@ def run(config: FoodChainConfig) -> tuple[SimulationResult, list[Path]]:
 
 def main(argv: list[str] | None = None) -> int:
     """
-    Parse CLI arguments, validate configuration, and execute a simulation session.
+    Parse CLI arguments, validate configuration, and run a FoodChain v2 session.
 
     Args:
-        argv (list[str] | None): Optional CLI arguments; defaults to sys.argv[1:].
+        argv (list[str] | None): Optional argument vector; defaults to sys.argv[1:].
 
     Returns:
         int: Process exit code (0 on success, 1 on configuration or runtime failure).
@@ -161,10 +249,15 @@ def main(argv: list[str] | None = None) -> int:
             steps=args.steps,
             run_mode=args.mode,
             seed=args.seed,
+            backend=args.backend,
+            policy=args.policy,
             video_format=args.video_format,
             also_export_gif=args.gif,
-            export_csv=args.csv,
+            render_stride=args.render_stride,
             disable_video=args.no_video,
+            disable_dashboard=args.no_dashboard,
+            export_csv=args.csv,
+            export_replay=args.replay,
         )
         _, artifacts = run(effective_config)
     except (FileNotFoundError, ValueError, ValidationError) as exc:

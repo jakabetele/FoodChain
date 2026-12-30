@@ -5,10 +5,10 @@ import random
 
 import numpy as np
 
-from foodchain.schema.animal import AnimalState, Gender, PopulationEntry, SpeciesConfig
-from foodchain.schema.terrain import TerrainGrid
-from foodchain.utils.custom_logging import get_logger
-from foodchain.utils.rng import sample_gaussian
+from foodchain_v01.schema.animal import AnimalState, Gender, PopulationEntry, SpeciesConfig
+from foodchain_v01.schema.terrain import TerrainGrid
+from foodchain_v01.utils.custom_logging import get_logger
+from foodchain_v01.utils.rng import sample_gaussian
 
 logger = get_logger()
 

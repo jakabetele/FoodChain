@@ -6,15 +6,15 @@ import imageio.v3 as iio
 import numpy as np
 import pytest
 
-from foodchain.operation.config_loader import apply_cli_overrides, load_config
-from foodchain.operation.engine import run_simulation
-from foodchain.operation.renderer import (
+from foodchain_v01.operation.config_loader import apply_cli_overrides, load_config
+from foodchain_v01.operation.engine import run_simulation
+from foodchain_v01.operation.renderer import (
     build_terrain_rgba,
     render_frame,
     render_simulation,
     write_video,
 )
-from foodchain.schema.simulation import RenderConfig, VideoFormat
+from foodchain_v01.schema.simulation import RenderConfig, VideoFormat
 
 
 class TestTerrainRgbaAndFrameRendering:

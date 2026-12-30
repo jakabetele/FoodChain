@@ -1,13 +1,25 @@
-"""Pydantic data contracts for simulation configuration, snapshots, and results."""
+"""Pydantic contracts for top-level v2 simulation config, metrics, and results."""
 
 from enum import StrEnum
 from pathlib import Path
 
-import numpy as np
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
-from foodchain.schema.animal import PopulationEntry
+from foodchain.schema.genetics import GeneticsConfig, MetabolismConfig
+from foodchain.schema.species import PopulationEntry, SpeciesInteraction
 from foodchain.schema.terrain import MapConfig
+
+
+class BackendType(StrEnum):
+    """Supported compute backend implementations (extensible to GPU backends)."""
+
+    CPU_NUMBA = "cpu_numba"
+
+
+class PolicyType(StrEnum):
+    """Supported movement/decision policy backends (extensible to MLP/MARL)."""
+
+    UTILITY = "utility"
 
 
 class RunMode(StrEnum):
@@ -18,7 +30,7 @@ class RunMode(StrEnum):
 
 
 class VideoFormat(StrEnum):
-    """Primary video artifact format emitted by a simulation session."""
+    """Primary video container emitted by the async framebuffer renderer."""
 
     MP4 = "mp4"
     GIF = "gif"
@@ -32,63 +44,152 @@ class StopReason(StrEnum):
     MIN_SPECIES_REACHED = "min_species_reached"
 
 
+class CombatConfig(BaseModel):
+    """Parameters governing multiplicative effective-power contests and retreat."""
+
+    logistic_steepness: float = Field(
+        default=3.0,
+        gt=0.0,
+        description="Steepness beta of the logistic combat win probability curve.",
+    )
+    experience_max_bonus: float = Field(
+        default=0.35,
+        ge=0.0,
+        description="Asymptotic combat power bonus from accumulated experience.",
+    )
+    experience_half_sat: float = Field(
+        default=8.0,
+        gt=0.0,
+        description="Experience value achieving half of experience_max_bonus.",
+    )
+    pack_bonus_coeff: float = Field(
+        default=0.25,
+        ge=0.0,
+        description="Logarithmic combat bonus multiplier from nearby allies.",
+    )
+    base_fight_energy_fraction: float = Field(
+        default=0.12,
+        ge=0.0,
+        le=1.0,
+        description="Fraction of max_energy spent in a close combat engagement.",
+    )
+    competitor_retreat_ratio: float = Field(
+        default=0.75,
+        gt=0.0,
+        le=1.0,
+        description="Power ratio below which a weaker competitor retreats (Hawk-Dove).",
+    )
+
+
+class SimulationSettings(BaseModel):
+    """Runtime execution, genetics, metabolism, and combat settings."""
+
+    run_mode: RunMode = Field(
+        default=RunMode.LIMITED,
+        description="Simulation termination mode: limited or endless.",
+    )
+    max_steps: int = Field(
+        default=80,
+        ge=1,
+        description="Turn limit in limited mode, or safety ceiling in endless mode.",
+    )
+    min_species: int = Field(
+        default=2,
+        ge=1,
+        description="Minimum surviving species required to continue endless mode.",
+    )
+    seed: int | None = Field(
+        default=None,
+        description="Optional RNG seed for reproducible simulation trajectories.",
+    )
+    backend: BackendType = Field(
+        default=BackendType.CPU_NUMBA,
+        description="Compute backend identifier (CPU Numba; extensible to GPU).",
+    )
+    policy: PolicyType = Field(
+        default=PolicyType.UTILITY,
+        description="Agent decision policy identifier (utility steering; extensible).",
+    )
+    sub_step_size: float = Field(
+        default=1.0,
+        gt=0.0,
+        description="Maximum continuous displacement per kinematic sub-step in cells.",
+    )
+    genetics: GeneticsConfig = Field(
+        default_factory=GeneticsConfig,
+        description="Genetic inheritance and mutation parameters.",
+    )
+    metabolism: MetabolismConfig = Field(
+        default_factory=MetabolismConfig,
+        description="Biophysical trade-off metabolism and decay parameters.",
+    )
+    combat: CombatConfig = Field(
+        default_factory=CombatConfig,
+        description="Predation and competitor contest resolution parameters.",
+    )
+
+
 class RenderConfig(BaseModel):
-    """Configuration for video rendering and optional data exports."""
+    """Configuration for high-speed framebuffer video, analytics dashboard, and exports."""
 
     enabled: bool = Field(
         default=True,
-        description="Whether to render a video file at the end of the session.",
+        description="Whether to stream simulation frames to a video file.",
     )
     video_format: VideoFormat = Field(
         default=VideoFormat.MP4,
-        description="Primary video format: mp4 or gif.",
+        description="Primary output video container: mp4 or gif.",
     )
     also_export_gif: bool = Field(
         default=False,
         description="Whether to also save an animated GIF alongside MP4 output.",
     )
+    analytics_dashboard: bool = Field(
+        default=True,
+        description="Whether to generate the end-of-run Matplotlib analytics PNG.",
+    )
     export_csv: bool = Field(
         default=False,
-        description="Whether to export population and animal history CSV files.",
+        description="Whether to export epoch population and trait evolution CSVs.",
+    )
+    export_replay: bool = Field(
+        default=False,
+        description="Whether to save a compact compressed .npz replay archive.",
+    )
+    render_stride: int = Field(
+        default=1,
+        ge=1,
+        description="Render one video frame every N turns to control clip length.",
     )
     fps: float = Field(
-        default=4.0,
+        default=8.0,
         gt=0.0,
-        description="Output playback frames per second.",
+        description="Playback frames per second for encoded video output.",
     )
-    figsize: tuple[float, float] = Field(
-        default=(10.0, 12.0),
-        description="Matplotlib figure width and height in inches.",
+    hud_height: int = Field(
+        default=220,
+        ge=120,
+        description="Pixel height of the bottom population sparkline and HUD panel.",
     )
-    dpi: int = Field(
-        default=100,
-        gt=0,
-        description="Rendered figure resolution in dots per inch.",
+    animal_marker_radius: int = Field(
+        default=2,
+        ge=1,
+        le=8,
+        description="Pixel radius of splatted animal markers on the framebuffer.",
+    )
+    queue_size: int = Field(
+        default=8,
+        ge=1,
+        description="Bounded frame queue depth for the async FFmpeg writer thread.",
     )
     output_dir: Path = Field(
         default=Path("outputs"),
-        description="Directory where video and optional CSV artifacts are written.",
+        description="Directory where video, dashboard, and data exports are written.",
     )
     filename_stem: str = Field(
         default="simulation",
-        description="Base filename without extension for generated output artifacts.",
+        description="Base filename without extension for generated artifacts.",
     )
-
-    @field_validator("figsize")
-    @classmethod
-    def validate_figsize(cls, value: tuple[float, float]) -> tuple[float, float]:
-        """
-        Ensure both figure width and height are strictly positive.
-
-        Args:
-            value (tuple[float, float]): Figure dimensions in inches.
-
-        Returns:
-            tuple[float, float]: Validated figure dimensions.
-        """
-        if value[0] <= 0.0 or value[1] <= 0.0:
-            raise ValueError("'figsize' width and height must both be positive.")
-        return value
 
     @field_validator("filename_stem")
     @classmethod
@@ -110,150 +211,105 @@ class RenderConfig(BaseModel):
         return cleaned
 
 
-class SimulationSettings(BaseModel):
-    """Runtime execution controls for multi-turn simulation."""
-
-    run_mode: RunMode = Field(
-        default=RunMode.LIMITED,
-        description="Simulation termination mode: limited or endless.",
-    )
-    max_steps: int = Field(
-        default=50,
-        ge=1,
-        description="Step limit in limited mode, or safety ceiling in endless mode.",
-    )
-    min_species: int = Field(
-        default=2,
-        ge=1,
-        description="Minimum surviving species required to continue endless mode.",
-    )
-    seed: int | None = Field(
-        default=None,
-        description="Optional RNG seed for reproducible simulation runs.",
-    )
-    max_move_attempts: int = Field(
-        default=72,
-        ge=1,
-        description="Maximum angular search attempts per turn before shrinking step.",
-    )
-
-
 class FoodChainConfig(BaseModel):
-    """Top-level validated configuration for a FoodChain simulation session."""
+    """Top-level validated configuration for a FoodChain v2 simulation session."""
 
-    map: MapConfig = Field(description="Terrain map and cell property configuration.")
-    food_web: dict[str, list[str]] = Field(
-        description="Mapping from species name to edible prey species or terrain names.",
-    )
+    map: MapConfig = Field(description="Terrain map and environmental channel settings.")
     populations: list[PopulationEntry] = Field(
         min_length=1,
-        description="Initial species definitions and spawn counts.",
+        description="Configured species profiles and initial spawn sizing.",
+    )
+    interactions: list[SpeciesInteraction] = Field(
+        default_factory=list,
+        description="Directed predation and competition interactions between species.",
     )
     simulation: SimulationSettings = Field(
         default_factory=SimulationSettings,
-        description="Turn limits, stopping criteria, and RNG seed settings.",
+        description="Execution controls, backend/policy selection, and biology physics.",
     )
     render: RenderConfig = Field(
         default_factory=RenderConfig,
-        description="Video rendering and optional artifact export settings.",
+        description="Framebuffer video streaming, analytics dashboard, and exports.",
     )
 
-    @field_validator("food_web")
-    @classmethod
-    def normalize_food_web(cls, value: dict[str, list[str]]) -> dict[str, list[str]]:
-        """
-        Normalize all predator keys and prey targets to trimmed lowercase.
-
-        Args:
-            value (dict[str, list[str]]): Raw food web adjacency mapping.
-
-        Returns:
-            dict[str, list[str]]: Normalized lowercase food web dictionary.
-        """
-        normalized: dict[str, list[str]] = {}
-        for predator, targets in value.items():
-            pred_clean = predator.strip().lower()
-            normalized[pred_clean] = [target.strip().lower() for target in targets]
-        return normalized
-
     @model_validator(mode="after")
-    def validate_food_web_references(self) -> "FoodChainConfig":
+    def validate_cross_references(self) -> "FoodChainConfig":
         """
-        Ensure unique populations and consistent species/terrain references in food_web.
+        Verify unique species, valid interaction targets, and known terrain names.
 
         Returns:
             FoodChainConfig: Validated top-level configuration model.
         """
         species_names: set[str] = set()
+        terrain_names = {terrain.name for terrain in self.map.terrains}
+
         for entry in self.populations:
             name = entry.species.name
             if name in species_names:
                 raise ValueError(f"Duplicate species '{name}' in 'populations'.")
             species_names.add(name)
 
-        terrain_names = {terrain.name for terrain in self.map.terrains}
-        valid_targets = species_names | terrain_names
-
-        for predator, targets in self.food_web.items():
-            if predator not in species_names:
-                raise ValueError(
-                    f"Unknown predator '{predator}' in 'food_web' not declared in populations."
-                )
-            for target in targets:
-                if target not in valid_targets:
-                    raise ValueError(
-                        f"Unknown food target '{target}' for predator '{predator}'."
-                    )
-
-        missing_species = sorted(species_names - set(self.food_web.keys()))
-        if missing_species:
-            raise ValueError(
-                f"Configured species missing from 'food_web': {', '.join(missing_species)}."
+            referenced_terrains = (
+                set(entry.species.edible_terrains)
+                | set(entry.species.terrain_speed_affinities.keys())
+                | set(entry.species.terrain_energy_affinities.keys())
             )
+            unknown_terrains = sorted(referenced_terrains - terrain_names)
+            if unknown_terrains:
+                raise ValueError(
+                    f"Unknown terrain(s) referenced by '{name}': "
+                    f"{', '.join(unknown_terrains)}."
+                )
+
+        seen_pairs: set[tuple[str, str]] = set()
+        for rule in self.interactions:
+            for sp_name in (rule.actor, rule.target):
+                if sp_name not in species_names:
+                    raise ValueError(
+                        f"Unknown species '{sp_name}' referenced in 'interactions'."
+                    )
+            pair = (rule.actor, rule.target)
+            if pair in seen_pairs:
+                raise ValueError(
+                    f"Duplicate interaction rule for pair ({rule.actor}, {rule.target})."
+                )
+            seen_pairs.add(pair)
 
         return self
 
 
-class StepSnapshot(BaseModel):
-    """Compact state snapshot recorded at the end of each simulation turn."""
+class EpochMetrics(BaseModel):
+    """Per-epoch summary metrics recorded for HUD rendering, CSV, and analytics."""
 
-    model_config = ConfigDict(arbitrary_types_allowed=True)
-
-    step: int = Field(ge=0, description="Zero-indexed simulation turn number.")
-    animal_species: list[str] = Field(description="Species name of each living animal.")
-    animal_colors: list[str] = Field(description="Render color of each living animal.")
-    animal_x: np.ndarray = Field(description="Int32 array of living animal x-coordinates.")
-    animal_y: np.ndarray = Field(description="Int32 array of living animal y-coordinates.")
+    step: int = Field(ge=0, description="Zero-indexed simulation epoch number.")
     species_counts: dict[str, int] = Field(
-        description="Population count per configured species at this turn.",
+        description="Living population count per configured species.",
     )
-    alpha_grid: np.ndarray = Field(
-        description="Float32 cell opacity grid of shape (height, width) in [0.0, 1.0].",
+    total_animals: int = Field(ge=0, description="Total living animals across species.")
+    total_biomass: float = Field(ge=0.0, description="Sum of plant biomass on the map.")
+    total_carcass: float = Field(ge=0.0, description="Sum of carcass nutrition on map.")
+    kills: int = Field(default=0, ge=0, description="Predation kills during this turn.")
+    births: int = Field(default=0, ge=0, description="Offspring born during this turn.")
+    contests: int = Field(
+        default=0, ge=0, description="Competitor or territorial clashes this turn."
     )
-    total_nutrition: float = Field(
-        ge=0.0,
-        description="Sum of nutrition across all map cells at this turn.",
+    mean_traits: dict[str, dict[str, float]] = Field(
+        default_factory=dict,
+        description="Mean evolvable trait values per living species at this epoch.",
     )
 
 
 class SimulationResult(BaseModel):
-    """Aggregate output returned after a simulation session completes."""
+    """Aggregate summary returned after a FoodChain v2 simulation session completes."""
 
-    model_config = ConfigDict(arbitrary_types_allowed=True)
-
-    snapshots: list[StepSnapshot] = Field(
-        description="Ordered sequence of per-turn snapshots starting from step 0.",
+    metrics: list[EpochMetrics] = Field(
+        description="Ordered sequence of per-epoch metrics starting at step 0.",
     )
-    species_colors: dict[str, str] = Field(
-        description="Mapping from configured species name to matplotlib color.",
+    species_colors: dict[str, tuple[int, int, int]] = Field(
+        description="Mapping from species name to RGB color triplet.",
     )
-    steps_executed: int = Field(
-        ge=0,
-        description="Total number of simulation turns executed.",
-    )
-    stop_reason: StopReason = Field(
-        description="Reason the simulation loop terminated.",
-    )
+    steps_executed: int = Field(ge=0, description="Total simulation turns executed.")
+    stop_reason: StopReason = Field(description="Reason the simulation loop terminated.")
     final_species_counts: dict[str, int] = Field(
-        description="Population counts at the final recorded step.",
+        description="Species counts recorded at the final simulation epoch.",
     )

@@ -1,86 +1,98 @@
 """Unit tests for foodchain.utils.rng."""
 
-import random
-
+import numpy as np
 import pytest
 
-from foodchain.utils.rng import create_rng, sample_gaussian
+from foodchain.utils.rng import (
+    create_rng,
+    sample_beta_clamped,
+    sample_lognormal_clamped,
+    sample_normal_clamped,
+    sample_poisson,
+)
 
 
-class TestCreateRng:
-    """Unit tests for create_rng."""
+class TestRngSampling:
+    """Unit tests for seeded NumPy RNG and proper ecological distributions."""
 
-    def test_seeded_rng_is_deterministic(self) -> None:
-        """Two RNGs created with the same seed should produce identical sequences."""
-        # GIVEN two RNG instances initialized with identical seeds
-        rng_a = create_rng(seed=99)
-        rng_b = create_rng(seed=99)
+    def test_seeded_rng_produces_identical_sequences(self) -> None:
+        """Two generators created with the same seed should match bit-for-bit."""
+        # GIVEN two RNG instances initialized with seed=77
+        rng_a = create_rng(77)
+        rng_b = create_rng(77)
 
-        # WHEN sampling random floats from each generator
-        seq_a = [rng_a.random() for _ in range(5)]
-        seq_b = [rng_b.random() for _ in range(5)]
+        # WHEN drawing uniform vectors
+        seq_a = rng_a.random(8)
+        seq_b = rng_b.random(8)
 
-        # THEN both sequences are bit-for-bit identical
-        assert seq_a == seq_b
+        # THEN both sequences are identical
+        assert np.array_equal(seq_a, seq_b)
 
-    def test_unseeded_rng_returns_random_instance(self) -> None:
-        """Calling create_rng without a seed should still return a Random instance."""
-        # GIVEN no explicit seed
+    def test_lognormal_samples_are_strictly_positive_and_clamped(self) -> None:
+        """Log-normal samples should stay strictly positive within [min_val, max_val]."""
+        # GIVEN a seeded RNG and positive trait stats
+        rng = create_rng(42)
 
-        # WHEN creating the RNG
-        rng = create_rng(seed=None)
+        # WHEN sampling 2000 log-normal draws
+        samples = sample_lognormal_clamped(
+            rng, mean=10.0, std=2.5, min_val=2.0, max_val=25.0, size=2000
+        )
 
-        # THEN a valid random.Random instance is returned
-        assert isinstance(rng, random.Random)
+        # THEN all samples are strictly positive, clamped, and centered near mean
+        assert samples.dtype == np.float32
+        assert float(samples.min()) >= 2.0
+        assert float(samples.max()) <= 25.0
+        assert 9.3 <= float(samples.mean()) <= 10.7
 
+    def test_zero_std_returns_constant_mean(self) -> None:
+        """Zero std should deterministically return the exact mean for all samplers."""
+        # GIVEN a seeded RNG
+        rng = create_rng(1)
 
-class TestSampleGaussian:
-    """Unit tests for sample_gaussian."""
+        # WHEN sampling with std=0.0
+        ln_vals = sample_lognormal_clamped(rng, 8.0, 0.0, 1.0, 20.0, size=5)
+        beta_vals = sample_beta_clamped(rng, 0.4, 0.0, 0.0, 1.0, size=5)
+        norm_vals = sample_normal_clamped(rng, -0.3, 0.0, -1.0, 1.0, size=5)
 
-    def test_zero_std_returns_exact_mean(self) -> None:
-        """Sampling with std=0 should deterministically return the exact mean."""
-        # GIVEN a seeded RNG and zero standard deviation
-        rng = create_rng(seed=1)
+        # THEN every array equals its exact mean
+        assert np.allclose(ln_vals, 8.0)
+        assert np.allclose(beta_vals, 0.4)
+        assert np.allclose(norm_vals, -0.3)
 
-        # WHEN sampling from the Gaussian distribution
-        value = sample_gaussian(rng, mean=12.5, std=0.0)
+    def test_beta_samples_respect_unit_interval_and_bounds(self) -> None:
+        """Beta sampler should produce bounded float32 values within [min_val, max_val]."""
+        # GIVEN a seeded RNG
+        rng = create_rng(9)
 
-        # THEN the returned value equals the exact mean
-        assert value == pytest.approx(12.5)
+        # WHEN drawing 1500 beta samples
+        samples = sample_beta_clamped(
+            rng, mean=0.35, std=0.08, min_val=0.1, max_val=0.8, size=1500
+        )
 
-    def test_uses_standard_deviation_not_variance(self) -> None:
-        """Sampled values should reflect std rather than legacy std**2 variance."""
-        # GIVEN a seeded RNG and std=3.0 (variance would be 9.0, 3x wider)
-        rng = create_rng(seed=42)
+        # THEN values stay inside bounds with empirical mean near 0.35
+        assert samples.dtype == np.float32
+        assert float(samples.min()) >= 0.1
+        assert float(samples.max()) <= 0.8
+        assert 0.32 <= float(samples.mean()) <= 0.38
 
-        # WHEN drawing a large sample
-        samples = [sample_gaussian(rng, mean=20.0, std=3.0) for _ in range(5000)]
-        empirical_mean = sum(samples) / len(samples)
-        empirical_std = (
-            sum((x - empirical_mean) ** 2 for x in samples) / len(samples)
-        ) ** 0.5
+    def test_poisson_samples_are_non_negative_integers(self) -> None:
+        """Poisson sampler should emit non-negative int32 litter sizes."""
+        # GIVEN a seeded RNG and lambda=2.5
+        rng = create_rng(5)
 
-        # THEN empirical std is close to 3.0 and far from 9.0
-        assert 2.8 <= empirical_std <= 3.2
+        # WHEN drawing 500 Poisson samples
+        counts = sample_poisson(rng, lam=2.5, size=500)
 
-    def test_clamps_to_minimum_value(self) -> None:
-        """Optional min_value should clamp negative draws to the floor."""
-        # GIVEN a seeded RNG and a low mean with high spread
-        rng = create_rng(seed=7)
+        # THEN all counts are int32 >= 0 with mean near 2.5
+        assert counts.dtype == np.int32
+        assert int(counts.min()) >= 0
+        assert 2.1 <= float(counts.mean()) <= 2.9
 
-        # WHEN sampling repeatedly with min_value=0.0
-        samples = [
-            sample_gaussian(rng, mean=0.5, std=5.0, min_value=0.0) for _ in range(200)
-        ]
-
-        # THEN no sample falls below min_value
-        assert min(samples) >= 0.0
-
-    def test_negative_std_raises_value_error(self) -> None:
-        """A negative std argument should raise ValueError."""
+    def test_invalid_negative_std_raises(self) -> None:
+        """Negative standard deviation should raise ValueError."""
         # GIVEN a seeded RNG and negative std
-        rng = create_rng(seed=1)
+        rng = create_rng(1)
 
-        # WHEN / THEN calling sample_gaussian raises ValueError
+        # WHEN / THEN calling lognormal sampler raises ValueError
         with pytest.raises(ValueError, match="non-negative"):
-            sample_gaussian(rng, mean=5.0, std=-1.0)
+            sample_lognormal_clamped(rng, 5.0, -1.0, 1.0, 10.0, size=4)

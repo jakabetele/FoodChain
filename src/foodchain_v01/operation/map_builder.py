@@ -5,13 +5,13 @@ from collections.abc import Callable
 import numpy as np
 from PIL import Image
 
-from foodchain.schema.terrain import (
+from foodchain_v01.schema.terrain import (
     MapConfig,
     MapSourceType,
     TerrainCellSpec,
     TerrainGrid,
 )
-from foodchain.utils.custom_logging import get_logger
+from foodchain_v01.utils.custom_logging import get_logger
 
 logger = get_logger()
 

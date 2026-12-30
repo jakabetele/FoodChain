@@ -1,1 +1,1 @@
-"""Unit-level shared pytest fixtures."""
+"""Unit-level shared pytest fixtures for FoodChain v2."""

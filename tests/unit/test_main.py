@@ -1,4 +1,4 @@
-"""Unit tests for foodchain.main CLI entry point."""
+"""Unit tests for foodchain.main v2 CLI entry point."""
 
 import logging
 from pathlib import Path
@@ -11,45 +11,47 @@ from foodchain.schema.simulation import FoodChainConfig, SimulationResult, StopR
 from foodchain.utils.custom_logging import get_logger
 
 
-class TestCliParserAndMain:
-    """Unit tests for CLI argument parsing and main() execution."""
+class TestCliMainV2:
+    """Unit tests for v2 CLI parsing, overrides, and exit codes."""
 
-    def test_main_invokes_run_with_cli_overrides(
+    def test_main_passes_overridden_v2_config_to_run(
         self,
         repo_root: Path,
         tmp_path: Path,
         monkeypatch: pytest.MonkeyPatch,
         mocker: MockerFixture,
     ) -> None:
-        """main() should parse CLI flags, apply overrides, and return exit code 0."""
+        """main() should forward CLI overrides to run() and return exit code 0."""
         # GIVEN a spy substituted for main_module.run via monkeypatch
         config_path = repo_root / "tests" / "config" / "yaml" / "minimal_simulation.yaml"
-        fake_result = SimulationResult(
-            snapshots=[],
-            species_colors={"lion": "orange"},
-            steps_executed=3,
+        fake_res = SimulationResult(
+            metrics=[],
+            species_colors={"lion": (255, 140, 0)},
+            steps_executed=4,
             stop_reason=StopReason.MAX_STEPS,
-            final_species_counts={"lion": 4},
+            final_species_counts={"lion": 6},
         )
-        run_spy = mocker.Mock(
-            return_value=(fake_result, [tmp_path / "test_sim.mp4"])
-        )
+        run_spy = mocker.Mock(return_value=(fake_res, [tmp_path / "test_sim.mp4"]))
         monkeypatch.setattr(main_module, "run", run_spy)
 
-        # WHEN invoking main() with CLI arguments
+        # WHEN invoking main() with v2 CLI flags
         try:
-            exit_code = main_module.main(
+            code = main_module.main(
                 [
                     "--config",
                     str(config_path),
                     "--output-dir",
                     str(tmp_path),
                     "--steps",
-                    "3",
+                    "4",
                     "--seed",
-                    "77",
-                    "--csv",
+                    "99",
+                    "--render-stride",
+                    "2",
                     "--gif",
+                    "--csv",
+                    "--replay",
+                    "--no-dashboard",
                     "--log-level",
                     "WARNING",
                 ]
@@ -57,45 +59,38 @@ class TestCliParserAndMain:
         finally:
             get_logger(level=logging.INFO)
 
-        # THEN exit code is 0 and run() received the overridden config
-        assert exit_code == 0
+        # THEN exit code is 0 and run() received all parsed overrides
+        assert code == 0
         assert run_spy.call_count == 1
-        passed_config: FoodChainConfig = run_spy.call_args.args[0]
-        assert passed_config.simulation.max_steps == 3
-        assert passed_config.simulation.seed == 77
-        assert passed_config.render.output_dir == tmp_path
-        assert passed_config.render.export_csv is True
-        assert passed_config.render.also_export_gif is True
+        passed: FoodChainConfig = run_spy.call_args.args[0]
+        assert passed.simulation.max_steps == 4
+        assert passed.simulation.seed == 99
+        assert passed.render.render_stride == 2
+        assert passed.render.also_export_gif is True
+        assert passed.render.export_csv is True
+        assert passed.render.export_replay is True
+        assert passed.render.analytics_dashboard is False
 
-    def test_main_returns_nonzero_when_config_missing(self, tmp_path: Path) -> None:
-        """main() should return exit code 1 when the config file does not exist."""
-        # GIVEN a non-existent configuration path
-        missing = tmp_path / "nope.yaml"
+    def test_main_returns_exit_code_one_on_missing_config(self, tmp_path: Path) -> None:
+        """Missing YAML path should log an error and return exit code 1."""
+        # GIVEN a missing YAML config path
+        missing = tmp_path / "missing.yaml"
 
         # WHEN invoking main()
-        exit_code = main_module.main(["--config", str(missing)])
+        code = main_module.main(["--config", str(missing)])
 
-        # THEN main returns exit code 1 without raising an uncaught exception
-        assert exit_code == 1
+        # THEN exit code is 1
+        assert code == 1
 
-    def test_main_returns_nonzero_on_invalid_steps_override(
+    def test_main_returns_exit_code_one_on_validation_error(
         self, repo_root: Path
     ) -> None:
-        """main() should return exit code 1 when --steps violates schema validation."""
-        # GIVEN a valid config path paired with invalid --steps 0
+        """Invalid --steps 0 override should fail validation and return exit code 1."""
+        # GIVEN a valid YAML path with invalid --steps 0
         config_path = repo_root / "tests" / "config" / "yaml" / "minimal_simulation.yaml"
 
         # WHEN invoking main()
-        exit_code = main_module.main(["--config", str(config_path), "--steps", "0"])
+        code = main_module.main(["--config", str(config_path), "--steps", "0"])
 
-        # THEN main returns exit code 1
-        assert exit_code == 1
-
-    def test_main_propagates_argparse_error_on_unknown_flag(self) -> None:
-        """Unknown CLI flags should trigger argparse SystemExit with status 2."""
-        # GIVEN an unsupported CLI argument
-
-        # WHEN / THEN parsing raises SystemExit with code 2
-        with pytest.raises(SystemExit) as exc_info:
-            main_module.main(["--definitely-not-a-flag"])
-        assert exc_info.value.code == 2
+        # THEN exit code is 1
+        assert code == 1

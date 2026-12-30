@@ -1,7 +1,7 @@
 [project]
 name = "foodchain"
-version = "0.1.0"
-description = "Config-driven multi-turn food chain ecosystem simulator with video rendering."
+version = "0.2.0"
+description = "Modular, SoA-vectorized multi-turn food chain ecosystem simulator with genetic inheritance, precomputed terrain fields, and async FFmpeg video rendering."
 authors = [
     { name = "jakabetele", email = "jakabetele@gmail.com" },
 ]
@@ -12,10 +12,12 @@ dependencies = [
     "imageio>=2.36,<3",
     "imageio-ffmpeg>=0.5,<1",
     "matplotlib>=3.9,<4",
+    "numba>=0.61,<1",
     "numpy>=2.0,<3",
     "pillow>=11.0,<12",
     "pydantic>=2.10,<3",
     "pyyaml>=6.0.2,<7",
+    "scipy>=1.14,<2",
 ]
 
 [dependency-groups]

@@ -1,4 +1,4 @@
-"""Integration test fixtures with deterministic teardown."""
+"""Integration test fixtures with deterministic teardown for FoodChain v2."""
 
 import shutil
 from collections.abc import Generator
@@ -12,15 +12,15 @@ def integration_output_dir(
     tmp_path_factory: pytest.TempPathFactory,
 ) -> Generator[Path, None, None]:
     """
-    Provide an isolated integration output directory with guaranteed cleanup.
+    Create an isolated output directory and guarantee cleanup after each test.
 
     Args:
         tmp_path_factory (pytest.TempPathFactory): Pytest temporary directory factory.
 
     Yields:
-        Path: Temporary output directory cleaned up after the test finishes.
+        Path: Temporary output directory cleaned up on teardown.
     """
-    out_dir = tmp_path_factory.mktemp("foodchain_integration")
+    out_dir = tmp_path_factory.mktemp("foodchain_v2_integration")
     try:
         yield out_dir
     finally:

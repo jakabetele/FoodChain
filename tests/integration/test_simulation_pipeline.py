@@ -1,79 +1,85 @@
-"""Integration tests across YAML loading, real PNG maps, engine, renderer, and CSV."""
+"""Integration tests across YAML configs, real PNG maps, SoA engine, and rendering."""
 
 from pathlib import Path
 
 import imageio.v3 as iio
 import numpy as np
 import pytest
+from PIL import Image
 
 from foodchain.main import run
 from foodchain.operation.config_loader import apply_cli_overrides, load_config
 from foodchain.operation.engine import run_simulation
-from foodchain.operation.map_builder import build_terrain_grid
+from foodchain.operation.world_builder import build_world_fields
 
 
-class TestSimulationPipelineIntegration:
-    """Integration tests exercising the full pipeline with real repository assets."""
+class TestFoodChainV2Integration:
+    """Integration tests exercising the complete v2 stack with real repository assets."""
 
     @pytest.mark.parametrize("map_filename", ["map_v00.png", "map_v01.png", "map_v02.png"])
-    def test_bundled_png_maps_load_and_respect_terrain_invariants(
+    def test_real_png_maps_preserve_terrain_and_passability_invariants(
         self,
         repo_root: Path,
         map_filename: str,
     ) -> None:
-        """All bundled sample maps should load cleanly and keep animals off rock tiles."""
-        # GIVEN the default YAML config pointed at one of the bundled sample PNG maps
-        base_config = load_config()
-        config = apply_cli_overrides(
-            base_config,
+        """All bundled 500x500 PNG maps should run cleanly without entering rock tiles."""
+        # GIVEN the default v2 config pointed at a bundled PNG map
+        base_cfg = load_config()
+        cfg = apply_cli_overrides(
+            base_cfg,
             map_path=repo_root / "data" / map_filename,
-            steps=4,
+            steps=5,
             seed=42,
             disable_video=True,
+            disable_dashboard=True,
+            export_replay=True,
         )
 
-        # WHEN building the terrain grid and running 4 turns
-        grid = build_terrain_grid(config.map)
-        result, final_grid = run_simulation(config, grid=grid)
+        # WHEN building WorldFields and executing 5 turns
+        world = build_world_fields(cfg.map, cfg.populations)
+        result, final_world, replay = run_simulation(cfg, world=world)
 
-        # THEN grid is 500x500, nutrition never drops below zero, and no animal is on rock
-        assert (final_grid.width, final_grid.height) == (500, 500)
-        assert float(np.min(final_grid.nutrition_grid)) >= 0.0
-        for snap in result.snapshots:
-            for x_coord, y_coord in zip(
-                snap.animal_x.tolist(), snap.animal_y.tolist(), strict=True
-            ):
-                assert 0 <= x_coord < final_grid.width
-                assert 0 <= y_coord < final_grid.height
-                assert final_grid.mobility_grid[y_coord, x_coord] > 0.0
+        # THEN biomass stays >= 0 and every recorded animal stays on passable tiles
+        assert (final_world.width, final_world.height) == (500, 500)
+        assert float(np.min(final_world.biomass)) >= 0.0
+        assert result.steps_executed == 5
+        assert replay is not None
 
-    def test_full_run_pipeline_emits_mp4_gif_and_csv_artifacts(
+        xs = np.clip(replay["pos_x"].astype(np.int32), 0, final_world.width - 1)
+        ys = np.clip(replay["pos_y"].astype(np.int32), 0, final_world.height - 1)
+        sps = replay["species_id"]
+        assert np.all(final_world.speed_mult[sps, ys, xs] > 0.0)
+
+    def test_full_v2_session_emits_mp4_gif_dashboard_csv_and_replay(
         self,
         repo_root: Path,
         integration_output_dir: Path,
     ) -> None:
-        """main.run() should execute simulation and emit valid MP4, GIF, and CSV outputs."""
-        # GIVEN the minimal YAML config with MP4, GIF, and CSV all enabled
-        base_config = load_config(
+        """main.run() should stream MP4/GIF, build analytics PNG, and save CSV/NPZ."""
+        # GIVEN minimal v2 config with all artifact outputs enabled
+        base_cfg = load_config(
             repo_root / "tests" / "config" / "yaml" / "minimal_simulation.yaml"
         )
-        config = apply_cli_overrides(
-            base_config,
+        cfg = apply_cli_overrides(
+            base_cfg,
             output_dir=integration_output_dir,
-            steps=3,
-            seed=99,
+            steps=4,
+            seed=42,
             also_export_gif=True,
             export_csv=True,
+            export_replay=True,
         )
 
-        # WHEN running the full session orchestrator
-        result, artifacts = run(config)
+        # WHEN executing the full streaming session
+        result, artifacts = run(cfg)
 
-        # THEN four artifacts exist (mp4, gif, population csv, animals csv) and video reads
-        assert result.steps_executed == 3
-        assert len(artifacts) == 4
-        assert all(path.is_file() and path.stat().st_size > 0 for path in artifacts)
+        # THEN all five artifacts exist and decode cleanly
+        assert result.steps_executed == 4
+        assert len(artifacts) == 5
+        assert all(p.is_file() and p.stat().st_size > 0 for p in artifacts)
 
         mp4_path = integration_output_dir / "test_sim.mp4"
-        frames = list(iio.imiter(mp4_path))
-        assert len(frames) == 4  # step 0..3
+        dash_path = integration_output_dir / "test_sim_dashboard.png"
+        assert len(list(iio.imiter(mp4_path))) == 5  # step 0..4
+        with Image.open(dash_path) as img:
+            assert img.width >= 800

@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from foodchain.operation.biology import (
+from foodchain_v01.operation.biology import (
     age_and_breed,
     attempt_hunt,
     graze_cell,
@@ -16,10 +16,10 @@ from foodchain.operation.biology import (
     spawn_animal,
     spawn_population,
 )
-from foodchain.operation.map_builder import build_terrain_grid
-from foodchain.schema.animal import AnimalState, Gender, PopulationEntry, SpeciesConfig
-from foodchain.schema.terrain import MapConfig, MapSourceType, TerrainCellSpec
-from foodchain.utils.rng import create_rng
+from foodchain_v01.operation.map_builder import build_terrain_grid
+from foodchain_v01.schema.animal import AnimalState, Gender, PopulationEntry, SpeciesConfig
+from foodchain_v01.schema.terrain import MapConfig, MapSourceType, TerrainCellSpec
+from foodchain_v01.utils.rng import create_rng
 
 
 def _build_grid_from_pixels(

@@ -1,0 +1,192 @@
+# Default FoodChain simulation configuration.
+# All parameters are validated at load time via foodchain.schema.simulation.FoodChainConfig.
+
+map:
+  source: "image"
+  image_path: "data/map_v02.png"
+  default_terrain: "grass"
+  terrains:
+    - name: "grass"
+      rgb: [0, 128, 0]
+      initial_nutrition: 0.15
+      max_nutrition: 0.15
+      regeneration_rate: 0.01
+      mobility_factor: 1.0
+    - name: "water"
+      rgb: [0, 0, 255]
+      initial_nutrition: 0.0
+      max_nutrition: 0.0
+      regeneration_rate: 0.0
+      mobility_factor: 0.25
+    - name: "rock"
+      rgb: [128, 128, 128]
+      initial_nutrition: 0.0
+      max_nutrition: 0.0
+      regeneration_rate: 0.0
+      mobility_factor: 0.0
+
+food_web:
+  lion: ["zebra", "gazelle", "rabbit"]
+  cheetah: ["zebra", "gazelle", "rabbit"]
+  zebra: ["grass"]
+  gazelle: ["grass"]
+  rabbit: ["grass"]
+
+populations:
+  - count: 20
+    species:
+      name: "lion"
+      color: "orange"
+      initial_energy: 0.8
+      nutrition_value: 0.8
+      feed_range: 10.0
+      life_expectancy:
+        mean: 25.0
+        std: 3.0
+      maturity:
+        mean: 15
+        half_width: 5
+      fertility:
+        probability: 0.2
+        offspring_mean: 2.0
+        offspring_std: 0.33
+      min_energy_to_breed: 0.1
+      breeding_cost_per_offspring: 0.01
+      mobility:
+        mean: 10.0
+        std: 3.0
+      unit_energy_consumption: 0.01
+      fight_stat:
+        mean: 25.0
+        std: 3.0
+      fight_cost: 0.1
+
+  - count: 20
+    species:
+      name: "cheetah"
+      color: "gold"
+      initial_energy: 0.75
+      nutrition_value: 0.6
+      feed_range: 15.0
+      life_expectancy:
+        mean: 18.0
+        std: 3.0
+      maturity:
+        mean: 10
+        half_width: 3
+      fertility:
+        probability: 0.2
+        offspring_mean: 2.0
+        offspring_std: 1.0
+      min_energy_to_breed: 0.1
+      breeding_cost_per_offspring: 0.01
+      mobility:
+        mean: 12.0
+        std: 3.0
+      unit_energy_consumption: 0.005
+      fight_stat:
+        mean: 16.0
+        std: 2.0
+      fight_cost: 0.05
+
+  - count: 50
+    species:
+      name: "zebra"
+      color: "black"
+      initial_energy: 0.6
+      nutrition_value: 0.9
+      feed_range: 1.0
+      life_expectancy:
+        mean: 20.0
+        std: 3.0
+      maturity:
+        mean: 10
+        half_width: 5
+      fertility:
+        probability: 0.2
+        offspring_mean: 2.0
+        offspring_std: 0.33
+      min_energy_to_breed: 0.1
+      breeding_cost_per_offspring: 0.01
+      mobility:
+        mean: 15.0
+        std: 3.0
+      unit_energy_consumption: 0.011
+      fight_stat:
+        mean: 22.0
+        std: 3.0
+      fight_cost: 0.1
+
+  - count: 50
+    species:
+      name: "gazelle"
+      color: "chocolate"
+      initial_energy: 0.6
+      nutrition_value: 0.6
+      feed_range: 1.0
+      life_expectancy:
+        mean: 20.0
+        std: 3.0
+      maturity:
+        mean: 8
+        half_width: 2
+      fertility:
+        probability: 0.2
+        offspring_mean: 2.0
+        offspring_std: 0.33
+      min_energy_to_breed: 0.1
+      breeding_cost_per_offspring: 0.01
+      mobility:
+        mean: 20.0
+        std: 3.0
+      unit_energy_consumption: 0.008
+      fight_stat:
+        mean: 15.0
+        std: 3.0
+      fight_cost: 0.15
+
+  - count: 100
+    species:
+      name: "rabbit"
+      color: "gray"
+      initial_energy: 0.5
+      nutrition_value: 0.25
+      feed_range: 1.0
+      life_expectancy:
+        mean: 8.0
+        std: 2.0
+      maturity:
+        mean: 3
+        half_width: 5
+      fertility:
+        probability: 0.2
+        offspring_mean: 4.0
+        offspring_std: 1.0
+      min_energy_to_breed: 0.1
+      breeding_cost_per_offspring: 0.02
+      mobility:
+        mean: 5.0
+        std: 1.0
+      unit_energy_consumption: 0.0526
+      fight_stat:
+        mean: 10.0
+        std: 1.0
+      fight_cost: 0.05
+
+simulation:
+  run_mode: "limited"
+  max_steps: 50
+  min_species: 2
+  seed: 42
+  max_move_attempts: 72
+
+render:
+  enabled: true
+  video_format: "mp4"
+  also_export_gif: false
+  export_csv: false
+  fps: 4.0
+  figsize: [10.0, 12.0]
+  dpi: 100
+  output_dir: "outputs"
+  filename_stem: "simulation"

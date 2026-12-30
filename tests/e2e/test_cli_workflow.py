@@ -1,4 +1,4 @@
-"""End-to-end subprocess tests for the installed foodchain CLI command."""
+"""End-to-end subprocess tests for the installed FoodChain v2 CLI command."""
 
 import subprocess
 from pathlib import Path
@@ -6,17 +6,17 @@ from pathlib import Path
 import imageio.v3 as iio
 
 
-class TestFoodChainCliE2E:
+class TestFoodChainV2CliE2E:
     """End-to-end CLI verification using the installed .venv executable."""
 
-    def test_cli_generates_mp4_video_and_csv_from_yaml(
+    def test_cli_generates_mp4_dashboard_csv_and_replay(
         self,
         cli_executable: Path,
         repo_root: Path,
         tmp_path: Path,
     ) -> None:
-        """Running foodchain in a subprocess should exit 0 and emit a readable MP4."""
-        # GIVEN the minimal test YAML config and an isolated output directory
+        """Running foodchain CLI should emit MP4, analytics PNG, CSV, NPZ, and turn logs."""
+        # GIVEN the minimal test config and isolated output directory
         config_path = repo_root / "tests" / "config" / "yaml" / "minimal_simulation.yaml"
 
         # WHEN invoking the installed foodchain CLI executable
@@ -28,51 +28,11 @@ class TestFoodChainCliE2E:
                 "--output-dir",
                 str(tmp_path),
                 "--steps",
-                "3",
+                "4",
                 "--seed",
                 "42",
                 "--csv",
-            ],
-            cwd=str(repo_root),
-            capture_output=True,
-            text=True,
-            timeout=60,
-            check=False,
-        )
-
-        # THEN CLI exits 0, logs start/end of turns, and emits MP4 + CSVs
-        assert completed.returncode == 0, completed.stderr
-        assert "Turn 1 / 3 started" in completed.stdout
-        assert "Turn 3 / 3 finished" in completed.stdout
-        mp4_path = tmp_path / "test_sim.mp4"
-        pop_csv = tmp_path / "test_sim_population.csv"
-        animals_csv = tmp_path / "test_sim_animals.csv"
-        assert mp4_path.is_file()
-        assert pop_csv.is_file()
-        assert animals_csv.is_file()
-        assert len(list(iio.imiter(mp4_path))) == 4
-
-    def test_cli_runs_with_bundled_default_config_and_map_v02(
-        self,
-        cli_executable: Path,
-        repo_root: Path,
-        tmp_path: Path,
-    ) -> None:
-        """Running foodchain with default config on map_v02.png should emit a video."""
-        # GIVEN the default bundled config and real multi-terrain map_v02.png
-
-        # WHEN running a 2-step CLI session into tmp_path
-        completed = subprocess.run(
-            [
-                str(cli_executable),
-                "--map",
-                str(repo_root / "data" / "map_v02.png"),
-                "--output-dir",
-                str(tmp_path),
-                "--steps",
-                "2",
-                "--seed",
-                "7",
+                "--replay",
             ],
             cwd=str(repo_root),
             capture_output=True,
@@ -81,10 +41,57 @@ class TestFoodChainCliE2E:
             check=False,
         )
 
-        # THEN CLI exits 0 and writes a readable 3-frame simulation.mp4
+        # THEN CLI exits 0, logs start/end of turns, and writes all requested artifacts
+        assert completed.returncode == 0, completed.stderr
+        assert "Turn 1 / 4 started" in completed.stdout
+        assert "Turn 4 / 4 finished" in completed.stdout
+        mp4_path = tmp_path / "test_sim.mp4"
+        dash_path = tmp_path / "test_sim_dashboard.png"
+        csv_path = tmp_path / "test_sim_metrics.csv"
+        npz_path = tmp_path / "test_sim_replay.npz"
+        assert mp4_path.is_file()
+        assert dash_path.is_file()
+        assert csv_path.is_file()
+        assert npz_path.is_file()
+        assert len(list(iio.imiter(mp4_path))) == 5
+
+    def test_cli_runs_default_config_on_map_v02(
+        self,
+        cli_executable: Path,
+        repo_root: Path,
+        tmp_path: Path,
+    ) -> None:
+        """Default v2 config on data/map_v02.png should emit a readable MP4 and dashboard."""
+        # GIVEN default bundled v2 config and multi-terrain map_v02.png
+
+        # WHEN running a 4-step session with render_stride=2
+        completed = subprocess.run(
+            [
+                str(cli_executable),
+                "--map",
+                str(repo_root / "data" / "map_v02.png"),
+                "--output-dir",
+                str(tmp_path),
+                "--steps",
+                "4",
+                "--render-stride",
+                "2",
+                "--seed",
+                "7",
+            ],
+            cwd=str(repo_root),
+            capture_output=True,
+            text=True,
+            timeout=120,
+            check=False,
+        )
+
+        # THEN CLI exits 0 and emits 3 frames (steps 0, 2, 4) plus dashboard PNG
         assert completed.returncode == 0, completed.stderr
         mp4_path = tmp_path / "simulation.mp4"
+        dash_path = tmp_path / "simulation_dashboard.png"
         assert mp4_path.is_file()
+        assert dash_path.is_file()
         assert len(list(iio.imiter(mp4_path))) == 3
 
     def test_cli_returns_nonzero_for_missing_config(
@@ -93,13 +100,13 @@ class TestFoodChainCliE2E:
         repo_root: Path,
         tmp_path: Path,
     ) -> None:
-        """Passing a missing config path to foodchain should exit non-zero cleanly."""
-        # GIVEN a path to a missing YAML file
-        missing_config = tmp_path / "missing.yaml"
+        """Missing YAML path should exit with code 1 and log an informative message."""
+        # GIVEN a missing config path
+        missing = tmp_path / "nope.yaml"
 
-        # WHEN running the CLI
+        # WHEN invoking the CLI
         completed = subprocess.run(
-            [str(cli_executable), "--config", str(missing_config)],
+            [str(cli_executable), "--config", str(missing)],
             cwd=str(repo_root),
             capture_output=True,
             text=True,
@@ -107,6 +114,6 @@ class TestFoodChainCliE2E:
             check=False,
         )
 
-        # THEN process exits with code 1 and logs a clear error message
+        # THEN exit code is 1 and stdout logs the missing file error
         assert completed.returncode == 1
         assert "Configuration file not found" in completed.stdout

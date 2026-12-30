@@ -1,105 +1,9 @@
-"""Shared pytest fixtures for the FoodChain test suite."""
+"""Shared pytest fixtures for the FoodChain v2 test suite."""
 
 from pathlib import Path
 from typing import Any
 
 import pytest
-
-
-@pytest.fixture
-def sample_species_payload() -> dict[str, Any]:
-    """
-    Provide a valid species configuration payload for schema and biology tests.
-
-    Returns:
-        dict[str, Any]: Dictionary representing a valid rabbit species config.
-    """
-    return {
-        "name": "rabbit",
-        "color": "gray",
-        "initial_energy": 0.5,
-        "nutrition_value": 0.25,
-        "feed_range": 1.0,
-        "life_expectancy": {"mean": 8.0, "std": 2.0},
-        "maturity": {"mean": 3, "half_width": 2},
-        "fertility": {
-            "probability": 0.3,
-            "offspring_mean": 3.0,
-            "offspring_std": 1.0,
-        },
-        "min_energy_to_breed": 0.1,
-        "breeding_cost_per_offspring": 0.02,
-        "mobility": {"mean": 5.0, "std": 1.0},
-        "unit_energy_consumption": 0.02,
-        "fight_stat": {"mean": 10.0, "std": 1.0},
-        "fight_cost": 0.05,
-    }
-
-
-@pytest.fixture
-def sample_predator_payload() -> dict[str, Any]:
-    """
-    Provide a valid predator species configuration payload for tests.
-
-    Returns:
-        dict[str, Any]: Dictionary representing a valid lion species config.
-    """
-    return {
-        "name": "lion",
-        "color": "orange",
-        "initial_energy": 0.8,
-        "nutrition_value": 0.8,
-        "feed_range": 10.0,
-        "life_expectancy": {"mean": 25.0, "std": 3.0},
-        "maturity": {"mean": 15, "half_width": 5},
-        "fertility": {
-            "probability": 0.2,
-            "offspring_mean": 2.0,
-            "offspring_std": 0.33,
-        },
-        "min_energy_to_breed": 0.1,
-        "breeding_cost_per_offspring": 0.01,
-        "mobility": {"mean": 10.0, "std": 3.0},
-        "unit_energy_consumption": 0.01,
-        "fight_stat": {"mean": 25.0, "std": 3.0},
-        "fight_cost": 0.1,
-    }
-
-
-@pytest.fixture
-def sample_terrains_payload() -> list[dict[str, Any]]:
-    """
-    Provide a valid list of terrain cell specifications for map tests.
-
-    Returns:
-        list[dict[str, Any]]: Terrain specifications for grass, water, and rock.
-    """
-    return [
-        {
-            "name": "grass",
-            "rgb": (0, 128, 0),
-            "initial_nutrition": 0.15,
-            "max_nutrition": 0.15,
-            "regeneration_rate": 0.01,
-            "mobility_factor": 1.0,
-        },
-        {
-            "name": "water",
-            "rgb": (0, 0, 255),
-            "initial_nutrition": 0.0,
-            "max_nutrition": 0.0,
-            "regeneration_rate": 0.0,
-            "mobility_factor": 0.25,
-        },
-        {
-            "name": "rock",
-            "rgb": (128, 128, 128),
-            "initial_nutrition": 0.0,
-            "max_nutrition": 0.0,
-            "regeneration_rate": 0.0,
-            "mobility_factor": 0.0,
-        },
-    ]
 
 
 @pytest.fixture
@@ -111,3 +15,139 @@ def repo_root() -> Path:
         Path: Absolute path to the repository root.
     """
     return Path(__file__).resolve().parent.parent
+
+
+@pytest.fixture
+def sample_genome_payload() -> dict[str, Any]:
+    """
+    Provide a valid SpeciesGenomeSpec dictionary payload for schema tests.
+
+    Returns:
+        dict[str, Any]: Valid 12-gene trait distribution specification.
+    """
+    return {
+        "body_mass": {"mean": 4.0, "std": 0.4, "min_val": 1.0, "max_val": 10.0},
+        "lifespan": {"mean": 40.0, "std": 5.0, "min_val": 10.0, "max_val": 80.0},
+        "maturity_age": {"mean": 6.0, "std": 1.0, "min_val": 2.0, "max_val": 15.0},
+        "litter_size": {"mean": 2.5, "std": 0.5, "min_val": 1.0, "max_val": 6.0},
+        "base_speed": {"mean": 4.0, "std": 0.5, "min_val": 1.0, "max_val": 10.0},
+        "vision_range": {"mean": 14.0, "std": 2.0, "min_val": 4.0, "max_val": 35.0},
+        "stealth": {"mean": 0.35, "std": 0.05, "min_val": 0.0, "max_val": 1.0},
+        "base_combat": {"mean": 8.0, "std": 1.0, "min_val": 1.0, "max_val": 25.0},
+        "gregariousness": {"mean": 0.5, "std": 0.1, "min_val": -1.0, "max_val": 1.0},
+        "risk_tolerance": {"mean": 0.3, "std": 0.05, "min_val": 0.0, "max_val": 1.0},
+        "parental_investment": {"mean": 0.5, "std": 0.05, "min_val": 0.1, "max_val": 1.0},
+        "breeding_cooldown": {"mean": 5.0, "std": 1.0, "min_val": 1.0, "max_val": 15.0},
+    }
+
+
+@pytest.fixture
+def sample_herbivore_payload(sample_genome_payload: dict[str, Any]) -> dict[str, Any]:
+    """
+    Provide a valid herbivore SpeciesConfig dictionary payload.
+
+    Args:
+        sample_genome_payload (dict[str, Any]): Valid genome specification payload.
+
+    Returns:
+        dict[str, Any]: Complete rabbit herbivore species dictionary.
+    """
+    return {
+        "name": "rabbit",
+        "guild": "herbivore",
+        "color_rgb": (170, 170, 170),
+        "attack_range": 1.5,
+        "mating_range": 3.0,
+        "social_radius": 12.0,
+        "initial_energy_ratio": 0.8,
+        "initial_hydration_ratio": 0.85,
+        "min_breed_energy_ratio": 0.45,
+        "min_breed_hydration_ratio": 0.35,
+        "conception_probability": 0.55,
+        "grazing_rate": 3.0,
+        "drinking_rate": 4.0,
+        "edible_terrains": ["grass"],
+        "genome": sample_genome_payload,
+    }
+
+
+@pytest.fixture
+def sample_carnivore_payload(sample_genome_payload: dict[str, Any]) -> dict[str, Any]:
+    """
+    Provide a valid carnivore SpeciesConfig dictionary payload.
+
+    Args:
+        sample_genome_payload (dict[str, Any]): Valid genome specification payload.
+
+    Returns:
+        dict[str, Any]: Complete lion carnivore species dictionary.
+    """
+    pred_genome = dict(sample_genome_payload)
+    pred_genome["body_mass"] = {"mean": 18.0, "std": 2.0, "min_val": 8.0, "max_val": 35.0}
+    pred_genome["base_combat"] = {"mean": 28.0, "std": 3.0, "min_val": 10.0, "max_val": 60.0}
+    pred_genome["vision_range"] = {"mean": 24.0, "std": 3.0, "min_val": 8.0, "max_val": 50.0}
+    return {
+        "name": "lion",
+        "guild": "carnivore",
+        "color_rgb": (255, 140, 0),
+        "attack_range": 2.5,
+        "mating_range": 4.0,
+        "social_radius": 16.0,
+        "initial_energy_ratio": 0.8,
+        "initial_hydration_ratio": 0.85,
+        "min_breed_energy_ratio": 0.5,
+        "min_breed_hydration_ratio": 0.4,
+        "conception_probability": 0.4,
+        "grazing_rate": 0.0,
+        "drinking_rate": 6.0,
+        "edible_terrains": [],
+        "genome": pred_genome,
+    }
+
+
+@pytest.fixture
+def sample_terrains_payload() -> list[dict[str, Any]]:
+    """
+    Provide valid grass, water, and rock terrain specifications for tests.
+
+    Returns:
+        list[dict[str, Any]]: Terrain cell definitions matching bundled PNG palettes.
+    """
+    return [
+        {
+            "name": "grass",
+            "rgb": (0, 128, 0),
+            "initial_biomass": 12.0,
+            "max_biomass": 15.0,
+            "regeneration_rate": 0.12,
+            "seed_regrowth": 0.05,
+            "base_speed_mult": 1.0,
+            "base_energy_mult": 1.0,
+            "cover": 0.1,
+            "is_water": False,
+        },
+        {
+            "name": "water",
+            "rgb": (0, 0, 255),
+            "initial_biomass": 0.0,
+            "max_biomass": 0.0,
+            "regeneration_rate": 0.0,
+            "seed_regrowth": 0.0,
+            "base_speed_mult": 0.3,
+            "base_energy_mult": 2.5,
+            "cover": 0.0,
+            "is_water": True,
+        },
+        {
+            "name": "rock",
+            "rgb": (128, 128, 128),
+            "initial_biomass": 0.0,
+            "max_biomass": 0.0,
+            "regeneration_rate": 0.0,
+            "seed_regrowth": 0.0,
+            "base_speed_mult": 0.0,
+            "base_energy_mult": 4.0,
+            "cover": 0.4,
+            "is_water": False,
+        },
+    ]

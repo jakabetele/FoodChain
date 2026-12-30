@@ -1,105 +1,127 @@
-# Minimal fast YAML config shared across integration and E2E tests.
+# Minimal fast FoodChain v2 YAML configuration for integration and E2E tests.
 
 map:
   source: "uniform"
-  width: 24
-  height: 20
+  width: 48
+  height: 40
   default_terrain: "grass"
+  water_shore_radius: 2
   terrains:
     - name: "grass"
       rgb: [0, 128, 0]
-      initial_nutrition: 0.15
-      max_nutrition: 0.15
-      regeneration_rate: 0.02
-      mobility_factor: 1.0
+      initial_biomass: 14.0
+      max_biomass: 16.0
+      regeneration_rate: 0.15
+      seed_regrowth: 0.1
+      base_speed_mult: 1.0
+      base_energy_mult: 1.0
+      cover: 0.1
+      is_water: false
     - name: "water"
       rgb: [0, 0, 255]
-      initial_nutrition: 0.0
-      max_nutrition: 0.0
+      initial_biomass: 0.0
+      max_biomass: 0.0
       regeneration_rate: 0.0
-      mobility_factor: 0.25
+      seed_regrowth: 0.0
+      base_speed_mult: 0.3
+      base_energy_mult: 2.5
+      cover: 0.0
+      is_water: true
     - name: "rock"
       rgb: [128, 128, 128]
-      initial_nutrition: 0.0
-      max_nutrition: 0.0
+      initial_biomass: 0.0
+      max_biomass: 0.0
       regeneration_rate: 0.0
-      mobility_factor: 0.0
-
-food_web:
-  lion: ["rabbit"]
-  rabbit: ["grass"]
+      seed_regrowth: 0.0
+      base_speed_mult: 0.0
+      base_energy_mult: 4.0
+      cover: 0.4
+      is_water: false
 
 populations:
-  - count: 4
+  - count: 6
     species:
       name: "lion"
-      color: "orange"
-      initial_energy: 0.8
-      nutrition_value: 0.8
-      feed_range: 5.0
-      life_expectancy:
-        mean: 20.0
-        std: 2.0
-      maturity:
-        mean: 8
-        half_width: 3
-      fertility:
-        probability: 0.3
-        offspring_mean: 2.0
-        offspring_std: 0.5
-      min_energy_to_breed: 0.1
-      breeding_cost_per_offspring: 0.01
-      mobility:
-        mean: 4.0
-        std: 1.0
-      unit_energy_consumption: 0.01
-      fight_stat:
-        mean: 25.0
-        std: 2.0
-      fight_cost: 0.05
+      guild: "carnivore"
+      color_rgb: [255, 140, 0]
+      attack_range: 3.0
+      mating_range: 5.0
+      social_radius: 14.0
+      initial_energy_ratio: 0.85
+      initial_hydration_ratio: 0.9
+      min_breed_energy_ratio: 0.5
+      min_breed_hydration_ratio: 0.4
+      conception_probability: 0.5
+      grazing_rate: 0.0
+      drinking_rate: 20.0
+      edible_terrains: []
+      genome:
+        body_mass: {mean: 16.0, std: 1.5, min_val: 8.0, max_val: 28.0}
+        lifespan: {mean: 50.0, std: 5.0, min_val: 20.0, max_val: 90.0}
+        maturity_age: {mean: 8.0, std: 1.0, min_val: 4.0, max_val: 16.0}
+        litter_size: {mean: 2.0, std: 0.4, min_val: 1.0, max_val: 4.0}
+        base_speed: {mean: 5.0, std: 0.6, min_val: 2.0, max_val: 10.0}
+        vision_range: {mean: 16.0, std: 2.0, min_val: 6.0, max_val: 30.0}
+        stealth: {mean: 0.4, std: 0.05, min_val: 0.0, max_val: 1.0}
+        base_combat: {mean: 26.0, std: 2.5, min_val: 12.0, max_val: 50.0}
+        gregariousness: {mean: 0.3, std: 0.1, min_val: -1.0, max_val: 1.0}
+        risk_tolerance: {mean: 0.7, std: 0.1, min_val: 0.0, max_val: 1.0}
+        parental_investment: {mean: 0.5, std: 0.05, min_val: 0.1, max_val: 1.0}
+        breeding_cooldown: {mean: 6.0, std: 1.0, min_val: 2.0, max_val: 14.0}
 
-  - count: 12
+  - count: 20
     species:
       name: "rabbit"
-      color: "gray"
-      initial_energy: 0.6
-      nutrition_value: 0.3
-      feed_range: 1.0
-      life_expectancy:
-        mean: 12.0
-        std: 2.0
-      maturity:
-        mean: 4
-        half_width: 2
-      fertility:
-        probability: 0.4
-        offspring_mean: 3.0
-        offspring_std: 0.5
-      min_energy_to_breed: 0.1
-      breeding_cost_per_offspring: 0.02
-      mobility:
-        mean: 3.0
-        std: 1.0
-      unit_energy_consumption: 0.02
-      fight_stat:
-        mean: 10.0
-        std: 1.0
-      fight_cost: 0.05
+      guild: "herbivore"
+      color_rgb: [220, 220, 225]
+      attack_range: 1.5
+      mating_range: 4.5
+      social_radius: 12.0
+      initial_energy_ratio: 0.85
+      initial_hydration_ratio: 0.9
+      min_breed_energy_ratio: 0.45
+      min_breed_hydration_ratio: 0.35
+      conception_probability: 0.6
+      grazing_rate: 4.5
+      drinking_rate: 12.0
+      edible_terrains: ["grass"]
+      genome:
+        body_mass: {mean: 3.5, std: 0.4, min_val: 1.2, max_val: 7.0}
+        lifespan: {mean: 30.0, std: 4.0, min_val: 12.0, max_val: 60.0}
+        maturity_age: {mean: 4.0, std: 0.8, min_val: 2.0, max_val: 10.0}
+        litter_size: {mean: 2.5, std: 0.5, min_val: 1.0, max_val: 5.0}
+        base_speed: {mean: 4.0, std: 0.5, min_val: 1.5, max_val: 9.0}
+        vision_range: {mean: 12.0, std: 1.5, min_val: 4.0, max_val: 24.0}
+        stealth: {mean: 0.5, std: 0.06, min_val: 0.0, max_val: 1.0}
+        base_combat: {mean: 6.0, std: 1.0, min_val: 2.0, max_val: 15.0}
+        gregariousness: {mean: 0.4, std: 0.1, min_val: -1.0, max_val: 1.0}
+        risk_tolerance: {mean: 0.2, std: 0.05, min_val: 0.0, max_val: 1.0}
+        parental_investment: {mean: 0.45, std: 0.05, min_val: 0.1, max_val: 1.0}
+        breeding_cooldown: {mean: 4.0, std: 0.8, min_val: 2.0, max_val: 10.0}
+
+interactions:
+  - {actor: "lion", target: "rabbit", kind: "predation", efficiency: 0.85}
 
 simulation:
   run_mode: "limited"
-  max_steps: 5
+  max_steps: 6
   min_species: 2
   seed: 123
-  max_move_attempts: 36
+  backend: "cpu_numba"
+  policy: "utility"
+  sub_step_size: 1.0
 
 render:
   enabled: true
   video_format: "mp4"
   also_export_gif: false
+  analytics_dashboard: true
   export_csv: false
-  fps: 4.0
-  figsize: [6.0, 6.0]
-  dpi: 64
+  export_replay: false
+  render_stride: 1
+  fps: 6.0
+  hud_height: 160
+  animal_marker_radius: 2
+  queue_size: 4
   output_dir: "outputs"
   filename_stem: "test_sim"

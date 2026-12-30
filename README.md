@@ -1,50 +1,74 @@
-# FoodChain
+# FoodChain v2
 
-A config-driven, multi-turn food chain ecosystem simulator built with Python 3.12, Pydantic v2, NumPy, Matplotlib, and bundled FFmpeg (`imageio-ffmpeg`).
+A modular, Structure-of-Arrays (SoA) vectorized multi-turn food chain ecosystem simulator built with Python 3.12, Pydantic v2, NumPy, Numba, SciPy, Pillow, Matplotlib, and bundled FFmpeg (`imageio-ffmpeg`).
 
-Configure arbitrary species, food webs, and multi-terrain maps in YAML, run reproducible multi-turn simulations from the terminal inside an activated `.venv`, and generate two-panel MP4/GIF simulation videos (spatial ecosystem map + live population curves) with optional CSV history exports.
+Configure arbitrary species, typed predation/competition matrices, 12-gene heritable genomes with biophysical trade-offs, and multi-channel terrain maps in YAML; run reproducible multi-turn simulations from an activated `.venv`; stream frames asynchronously into an H.264 `.mp4` / `.gif` video; and generate an end-of-run 4-panel Matplotlib analytics dashboard.
 
-## Features
+*(The original v01 refactor is preserved under `src/foodchain_v01/` and `tests_v01/` for reference.)*
 
-- **YAML + Pydantic Configuration**: All species traits, food web relationships, terrain palettes, stopping rules, and rendering options live in validated YAML files ([default.yaml](src/foodchain/config/yaml/default.yaml)).
-- **Multi-Terrain Maps**: Load maps directly from RGB PNG images (`data/map_v00.png`–`map_v02.png`) or generate uniform grids in YAML, with enforced terrain mobility (`rock` impassable, `water` slows movement, `grass` grazed & regenerating).
-- **Multi-Turn Ecosystem Dynamics**: Seeded, reproducible turns covering bounded movement, nearest-first spatial predator-prey hunting, non-negative sequential grazing, terrain regeneration, aging, natural mortality, and energy-bounded female reproduction.
-- **Headless Video & Data Output**: Generates H.264 `.mp4` videos out of the box (no system `ffmpeg` install required), with optional `--gif` animated GIF and `--csv` population/animal coordinate exports.
-- **TDD & Quality Gates**: 3-tier `unit`, `integration`, and `e2e` pytest suite with ≥90% coverage enforcement, Ruff linting, and Mypy static type checking.
+## Architecture Highlights
+
+- **CPU-First, GPU-Ready Compute Backend (`src/foodchain/backend/`)**:
+  - Contiguous `PopulationSoA` buffers (`float32` / `int16` / `bool`) with geometric growth and per-turn compaction.
+  - Pluggable `ComputeBackend` protocol (`cpu_numba` via Numba `@njit(parallel=True)` today; drop-in ready for PyTorch/JAX GPU kernels).
+  - Race-free parallel algorithms: cell-sorted spatial hash queries, two-phase propose-resolve predation & Hawk-Dove competitor contests, and two-pass proportional plant grazing & carcass scavenging.
+- **Pluggable Tensor Policy Layer (`src/foodchain/policy/`)**:
+  - Fixed 19-feature normalized observation tensor (`ObservationIndex`) and 3-action continuous output (`ActionIndex`: `delta_heading`, `speed_throttle`, `intent`).
+  - Ships with Tier-1 **Utility Steering + Correlated Random Walk** (`utility`), ready for v2.1 Neuroevolution MLP or MARL (PPO) policies without changing the physics engine.
+- **Genetics, Conservation & Biophysical Trade-Offs (`src/foodchain/operation/genetics.py`)**:
+  - 12-gene heritable genome (`body_mass`, `lifespan`, `maturity_age`, `litter_size`, `base_speed`, `vision_range`, `stealth`, `base_combat`, `gregariousness`, `risk_tolerance`, `parental_investment`, `breeding_cooldown`).
+  - Proper ecological distributions (Log-Normal, Beta, Poisson) and dual-layer physical units (EU / HU) + normalized `[0, 1]` ratios.
+  - Sexual pair-encounter mating with fitness-weighted mate choice, conserved parental energy transfer, breeding cooldowns, and Kleiber ($M^{0.75}$) + vision + superlinear speed metabolic trade-offs.
+- **Precomputed Multi-Channel Environment (`src/foodchain/operation/world_builder.py`)**:
+  - Supports RGB PNG maps (`data/map_v00.png`–`map_v02.png`) and uniform YAML grids.
+  - Precomputes per-species speed & effort tensors, obstacle Signed Distance Field (SDF) wall-sliding normals, shore-dilated drinkable masks, and Numba geodesic water-flow fields navigating around rock mountains.
+  - Logistic plant biomass regrowth with seed-dispersal floor and decaying carcass layers.
+- **High-Speed Direct Framebuffer + Async FFmpeg + Analytics Dashboard**:
+  - Composes biomass-shaded terrain, splatted animals, and live population sparkline HUD directly in `uint8` pixel buffers (`operation/framebuffer.py`) piped to an asynchronous FFmpeg thread (`AsyncVideoWriter`).
+  - Emits a 4-panel end-of-run Matplotlib analytics PNG (`operation/dashboard.py`): population & biomass trajectories, genetic trait drift, spatial predation hotspots, and grazing pressure heatmaps.
 
 ## Project Structure
 
 ```text
 FoodChain/
 ├── data/
-│   ├── map_v00.png                     # Uniform grass map (500x500)
-│   ├── map_v01.png                     # Grass + water river map (500x500)
-│   └── map_v02.png                     # Grass + water + impassable rock map (500x500)
+│   ├── map_v00.png                         # Uniform grass map (500x500)
+│   ├── map_v01.png                         # Grass + river map (500x500)
+│   └── map_v02.png                         # Grass + river + rock mountain map (500x500)
 ├── src/
-│   └── foodchain/
-│       ├── config/yaml/default.yaml    # Default 5-species ecosystem configuration
-│       ├── schema/                     # Pydantic BaseModel contracts & StrEnums
-│       │   ├── animal.py
-│       │   ├── terrain.py
-│       │   └── simulation.py
-│       ├── operation/                  # Procedural simulation & I/O pipeline
-│       │   ├── config_loader.py
-│       │   ├── map_builder.py
-│       │   ├── biology.py
-│       │   ├── engine.py
-│       │   ├── renderer.py
-│       │   └── exporter.py
-│       ├── utils/                      # Custom file/stdout logging, tracing & RNG helpers
-│       │   ├── custom_logging.py
-│       │   ├── custom_tracing.py
-│       │   ├── rng.py
-│       │   └── schema.py
-│       └── main.py                     # `foodchain` CLI entry point
-├── tests/
-│   ├── config/yaml/                    # Test-scoped YAML fixtures
-│   ├── unit/                           # Isolated unit tests per module
-│   ├── integration/                    # Multi-component & real PNG map tests
-│   └── e2e/                            # Installed CLI subprocess verification
+│   ├── foodchain/                          # Active v2 package
+│   │   ├── config/yaml/default.yaml        # Default 5-species v2 ecosystem YAML
+│   │   ├── schema/                         # Pure Pydantic v2 data contracts
+│   │   │   ├── genetics.py
+│   │   │   ├── species.py
+│   │   │   ├── terrain.py
+│   │   │   ├── population.py
+│   │   │   └── simulation.py
+│   │   ├── backend/                        # CPU/GPU-swappable SoA compute layer
+│   │   │   ├── protocol.py
+│   │   │   ├── cpu_kernels.py
+│   │   │   └── registry.py
+│   │   ├── policy/                         # Pluggable tensor decision policies
+│   │   │   ├── protocol.py
+│   │   │   ├── utility.py
+│   │   │   └── registry.py
+│   │   ├── operation/                      # World builder, genetics, engine, rendering
+│   │   │   ├── config_loader.py
+│   │   │   ├── world_builder.py
+│   │   │   ├── genetics.py
+│   │   │   ├── engine.py
+│   │   │   ├── framebuffer.py
+│   │   │   ├── dashboard.py
+│   │   │   └── exporter.py
+│   │   ├── utils/                          # Custom logging, tracing & RNG samplers
+│   │   │   ├── custom_logging.py
+│   │   │   ├── custom_tracing.py
+│   │   │   ├── rng.py
+│   │   │   └── schema.py
+│   │   └── main.py                         # `foodchain` CLI entry point
+│   └── foodchain_v01/                      # Archived v01 reference implementation
+├── tests/                                  # 3-tier unit, integration & E2E v2 tests
+├── tests_v01/                              # Archived v01 tests
 ├── pyproject.toml
 └── uv.lock
 ```
@@ -54,10 +78,10 @@ FoodChain/
 Requires Python `>=3.12` and [`uv`](https://docs.astral.sh/uv/).
 
 ```powershell
-# 1. Create .venv and install all dependencies + the `foodchain` CLI
+# 1. Create/update .venv and install all dependencies + `foodchain` CLI
 uv sync
 
-# 2. Activate the virtual environment
+# 2. Activate .venv
 # Windows PowerShell:
 .\.venv\Scripts\Activate.ps1
 # Windows cmd:
@@ -68,59 +92,49 @@ source .venv/bin/activate
 
 ## Running a Simulation
 
-With `.venv` activated, run `foodchain` directly from the repository root:
+With `.venv` activated, run `foodchain` from the repository root:
 
 ```powershell
-# Run default 50-turn simulation on data/map_v02.png -> outputs/simulation.mp4
+# Default 80-turn simulation on data/map_v02.png -> outputs/simulation.mp4 + dashboard PNG
 foodchain
 
-# Run a 30-turn reproducible simulation with MP4, GIF, and CSV exports
-foodchain --map data/map_v02.png --steps 30 --seed 42 --gif --csv --output-dir outputs/run_01
+# Custom 60-turn reproducible run with GIF, CSV trait metrics, and compact NPZ replay
+foodchain --map data/map_v02.png --steps 60 --seed 42 --gif --csv --replay --output-dir outputs/run_01
 
-# Run in endless mode until fewer than min_species survive (capped by --steps)
-foodchain --mode endless --steps 150 --seed 7
+# Long 400-turn evolutionary run rendering every 4th frame
+foodchain --steps 400 --render-stride 4 --seed 42 --csv
 
-# Run with a custom YAML configuration file
-foodchain --config path/to/my_ecosystem.yaml
+# Custom YAML configuration file
+foodchain --config path/to/custom.yaml
 ```
 
 ### CLI Options
 
 | Flag | Description |
 |---|---|
-| `--config PATH` | Path to a YAML configuration file (defaults to bundled `default.yaml`). |
-| `--map PATH` | Override terrain map with a PNG image file (e.g., `data/map_v01.png`). |
-| `--output-dir PATH` | Directory for video and optional CSV artifacts (default: `outputs`). |
-| `--steps INT` | Maximum number of simulation turns to execute. |
+| `--config PATH` | Path to a v2 YAML configuration file (defaults to bundled `default.yaml`). |
+| `--map PATH` | Override terrain map with an RGB PNG image (e.g., `data/map_v02.png`). |
+| `--output-dir PATH` | Output directory for video, analytics PNG, and exports (default: `outputs`). |
+| `--steps INT` | Maximum number of simulation epochs to execute. |
 | `--mode {limited,endless}` | Termination policy: fixed step limit or stop on species collapse. |
-| `--seed INT` | Fixed RNG seed for reproducible trajectories. |
+| `--seed INT` | Fixed integer RNG seed for reproducible trajectories. |
+| `--backend {cpu_numba}` | Compute backend implementation (default: `cpu_numba`). |
+| `--policy {utility}` | Movement/decision policy backend (default: `utility`). |
 | `--format {mp4,gif}` | Primary output video format (default: `mp4`). |
-| `--gif` | Also export an animated `.gif` alongside the primary `.mp4`. |
-| `--csv` | Export `<stem>_population.csv` and `<stem>_animals.csv`. |
-| `--no-video` | Run simulation without encoding a video file. |
+| `--gif` | Also export an animated `.gif` alongside primary `.mp4`. |
+| `--render-stride INT` | Render one video frame every N epochs (default: `1`). |
+| `--no-video` | Skip video encoding for fast parameter sweeps. |
+| `--no-dashboard` | Skip generating the end-of-run Matplotlib analytics PNG. |
+| `--csv` | Export per-epoch population counts, events, and mean evolved traits CSV. |
+| `--replay` | Export compact compressed `.npz` replay archive. |
 | `--log-level {DEBUG,INFO,WARNING,ERROR}` | Control stdout and `logs/` file logging verbosity (default: `INFO`). |
 
-## Configuration
+## Verification
 
-See [src/foodchain/config/yaml/default.yaml](src/foodchain/config/yaml/default.yaml) for a complete example. Key sections:
-
-- **`map`**: Choose `source: "image"` (with `image_path` and RGB-to-terrain `terrains` palette) or `source: "uniform"` (with `width`, `height`, and `default_terrain`). Each terrain defines `initial_nutrition`, `max_nutrition`, `regeneration_rate`, and `mobility_factor` (`0.0` = impassable obstacle).
-- **`food_web`**: Maps each species to its edible prey species and/or terrain types. Cross-validated so unknown predators or food targets fail fast at load time.
-- **`populations`**: List of initial spawn counts paired with species trait contracts (`initial_energy`, `nutrition_value`, `feed_range`, `life_expectancy`, `maturity`, `fertility`, `min_energy_to_breed`, `breeding_cost_per_offspring`, `mobility`, `unit_energy_consumption`, `fight_stat`, `fight_cost`).
-- **`simulation`**: Controls `run_mode`, `max_steps`, `min_species`, `seed`, and `max_move_attempts`.
-- **`render`**: Controls `enabled`, `video_format`, `also_export_gif`, `export_csv`, `fps`, `figsize`, `dpi`, `output_dir`, and `filename_stem`.
-
-## Development & Verification
-
-Run the full test suite, coverage gate, linter, and static type checker inside `.venv`:
+Run the full 3-tier test suite, coverage gate, linter, and static type checker inside `.venv`:
 
 ```powershell
-# Run unit, integration, and E2E tests with >=90% coverage enforcement
 pytest --cov
-
-# Lint with Ruff
-ruff check src/ tests/
-
-# Static type check with Mypy
-mypy src/ tests/
+ruff check src/foodchain/ tests/
+mypy src/foodchain/ tests/
 ```

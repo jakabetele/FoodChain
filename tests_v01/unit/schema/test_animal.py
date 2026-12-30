@@ -5,7 +5,7 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from foodchain.schema.animal import (
+from foodchain_v01.schema.animal import (
     AnimalState,
     FertilityConfig,
     GaussianStat,
