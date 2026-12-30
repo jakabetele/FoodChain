@@ -1,4 +1,4 @@
-"""Unit tests for foodchain.schema.species."""
+"""Unit tests for foodchain.schema.attributes."""
 
 from typing import Any
 
@@ -8,26 +8,26 @@ from pydantic import ValidationError
 from foodchain.schema.species import (
     InteractionKind,
     PopulationEntry,
-    SpeciesConfig,
+    AttributesConfig,
     SpeciesInteraction,
     TrophicGuild,
 )
 
 
-class TestSpeciesConfigAndInteraction:
-    """Unit tests for SpeciesConfig, SpeciesInteraction, and PopulationEntry."""
+class TestAttributesConfigAndInteraction:
+    """Unit tests for AttributesConfig, SpeciesInteraction, and PopulationEntry."""
 
     def test_valid_species_normalizes_identifiers(
         self, sample_herbivore_payload: dict[str, Any]
     ) -> None:
-        """SpeciesConfig should normalize species name and edible terrains to lowercase."""
+        """AttributesConfig should normalize species name and edible terrains to lowercase."""
         # GIVEN a valid herbivore payload with mixed-case name and terrain
         payload = dict(sample_herbivore_payload)
         payload["name"] = "  RaBbIt "
         payload["edible_terrains"] = ["  GrAsS "]
 
-        # WHEN instantiating SpeciesConfig
-        species = SpeciesConfig(**payload)
+        # WHEN instantiating AttributesConfig
+        species = AttributesConfig(**payload)
 
         # THEN name, guild, and edible_terrains are normalized
         assert species.name == "rabbit"
@@ -56,9 +56,9 @@ class TestSpeciesConfigAndInteraction:
         payload = dict(sample_herbivore_payload)
         payload[field] = value
 
-        # WHEN / THEN instantiating SpeciesConfig raises ValidationError
+        # WHEN / THEN instantiating AttributesConfig raises ValidationError
         with pytest.raises(ValidationError):
-            SpeciesConfig(**payload)
+            AttributesConfig(**payload)
 
     def test_maturity_exceeding_lifespan_raises(
         self, sample_herbivore_payload: dict[str, Any]
@@ -74,9 +74,9 @@ class TestSpeciesConfigAndInteraction:
             "max_val": 60.0,
         }
 
-        # WHEN / THEN instantiating SpeciesConfig raises ValidationError
+        # WHEN / THEN instantiating AttributesConfig raises ValidationError
         with pytest.raises(ValidationError, match="maturity_age"):
-            SpeciesConfig(**payload)
+            AttributesConfig(**payload)
 
     def test_self_interaction_raises(self) -> None:
         """SpeciesInteraction with identical actor and target should raise."""
@@ -94,8 +94,8 @@ class TestSpeciesConfigAndInteraction:
         self, sample_herbivore_payload: dict[str, Any]
     ) -> None:
         """PopulationEntry must provide either count or density_per_10k_cells, not both."""
-        # GIVEN a valid SpeciesConfig
-        species = SpeciesConfig(**sample_herbivore_payload)
+        # GIVEN a valid AttributesConfig
+        species = AttributesConfig(**sample_herbivore_payload)
 
         # WHEN / THEN providing neither or both raises ValidationError
         with pytest.raises(ValidationError, match="exactly one"):

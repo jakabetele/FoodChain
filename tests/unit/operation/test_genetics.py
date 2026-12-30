@@ -23,7 +23,7 @@ from foodchain.schema.genetics import (
     GenomeIndex,
     MetabolismConfig,
 )
-from foodchain.schema.species import SpeciesConfig
+from foodchain.schema.species import AttributesConfig
 from foodchain.utils.rng import create_rng
 
 
@@ -34,8 +34,8 @@ class TestGeneticsAndSpawning:
         self, sample_herbivore_payload: dict[str, Any]
     ) -> None:
         """Sampled genomes should stay inside bounds with maturity_age < lifespan."""
-        # GIVEN a valid SpeciesConfig and seeded RNG
-        species = SpeciesConfig(**sample_herbivore_payload)
+        # GIVEN a valid AttributesConfig and seeded RNG
+        species = AttributesConfig(**sample_herbivore_payload)
         rng = create_rng(42)
 
         # WHEN sampling 200 individual genomes

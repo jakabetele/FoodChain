@@ -64,7 +64,7 @@ class FertilityConfig(BaseModel):
     )
 
 
-class SpeciesConfig(BaseModel):
+class AttributesConfig(BaseModel):
     """Configuration defining biological and behavioral traits of a species."""
 
     name: str = Field(description="Unique species identifier.")
@@ -170,7 +170,7 @@ class PopulationEntry(BaseModel):
     """Initial spawn count paired with a species configuration."""
 
     count: int = Field(ge=0, description="Initial number of animals to spawn.")
-    species: SpeciesConfig = Field(description="Species traits for the spawned animals.")
+    species: AttributesConfig = Field(description="Species traits for the spawned animals.")
 
 
 class AnimalState(BaseModel):

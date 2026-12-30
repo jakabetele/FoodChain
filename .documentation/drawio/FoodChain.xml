@@ -321,7 +321,7 @@
             <mxGeometry as="geometry" x="480" y="50" width="120" height="30" />
           </mxCell>
         </object>
-        <object id="cd89cf6a2d55a054c" label="&lt;span style=&quot;background-color:#D67E00;color:#3B3B3B;border-radius:3px;padding:1px 4px;font-size:9px;font-weight:bold;&quot;&gt;C&lt;/span&gt;&amp;nbsp;SpeciesConfig" tooltip="class SpeciesConfig&#10;schema/animal.py:67-166" kind="element" path="schema/animal.py" role="class" element="ClassDef" lines="67-166">
+        <object id="cd89cf6a2d55a054c" label="&lt;span style=&quot;background-color:#D67E00;color:#3B3B3B;border-radius:3px;padding:1px 4px;font-size:9px;font-weight:bold;&quot;&gt;C&lt;/span&gt;&amp;nbsp;AttributesConfig" tooltip="class AttributesConfig&#10;schema/animal.py:67-166" kind="element" path="schema/animal.py" role="class" element="ClassDef" lines="67-166">
           <mxCell style="swimlane;html=1;whiteSpace=nowrap;overflow=hidden;align=left;spacingLeft=6;verticalAlign=middle;fontFamily=Helvetica;strokeColor=#D67E00;rounded=1;absoluteArcSize=1;startSize=30;fontStyle=1;fontSize=12;fontColor=#3B3B3B;fillColor=#F5DFBF;swimlaneFillColor=#FCF6ED;arcSize=8;collapsible=1;container=1;recursiveResize=0;" vertex="1" parent="c55527ec05c4eb9cb">
             <mxGeometry as="geometry" x="20" y="240" width="200" height="220" />
           </mxCell>
@@ -638,7 +638,7 @@
             </mxGeometry>
           </mxCell>
         </object>
-        <object id="c789ee309742db94c" label="" tooltip="_resolve_pair_interaction → SpeciesConfig (1 reference)">
+        <object id="c789ee309742db94c" label="" tooltip="_resolve_pair_interaction → AttributesConfig (1 reference)">
           <mxCell style="edgeStyle=none;rounded=1;arcSize=12;html=1;jumpStyle=none;dashed=1;dashPattern=6 4;endArrow=blockThin;endFill=1;endSize=6;startArrow=none;strokeColor=#808080;strokeOpacity=55;strokeWidth=1.25;exitX=0.0625;exitY=1.0000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.0000;entryY=0.0455;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="calls" source="ccb23b83bb01b5ec0" target="cd89cf6a2d55a054c">
             <mxGeometry as="geometry" relative="1">
               <Array as="points">
@@ -843,7 +843,7 @@
             </mxGeometry>
           </mxCell>
         </object>
-        <object id="c088cf07f2e5889e2" label="" tooltip="resolve_predation → SpeciesConfig (1 reference)">
+        <object id="c088cf07f2e5889e2" label="" tooltip="resolve_predation → AttributesConfig (1 reference)">
           <mxCell style="edgeStyle=none;rounded=1;arcSize=12;html=1;jumpStyle=none;dashed=1;dashPattern=6 4;endArrow=blockThin;endFill=1;endSize=6;startArrow=none;strokeColor=#808080;strokeOpacity=55;strokeWidth=1.25;exitX=0.0000;exitY=0.6667;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.0000;entryY=0.0909;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="calls" source="cc2d1d8995aa81c9b" target="cd89cf6a2d55a054c">
             <mxGeometry as="geometry" relative="1">
               <Array as="points">
@@ -978,7 +978,7 @@
             </mxGeometry>
           </mxCell>
         </object>
-        <object id="c0cf258dd136250e2" label="" tooltip="execute_step → SpeciesConfig (1 reference)">
+        <object id="c0cf258dd136250e2" label="" tooltip="execute_step → AttributesConfig (1 reference)">
           <mxCell style="edgeStyle=none;rounded=1;arcSize=12;html=1;jumpStyle=none;dashed=1;dashPattern=6 4;endArrow=blockThin;endFill=1;endSize=6;startArrow=none;strokeColor=#808080;strokeOpacity=55;strokeWidth=1.25;exitX=0.0000;exitY=0.6667;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.0500;entryY=0.0000;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="calls" source="cb1ad0b74fa23d1e5" target="cd89cf6a2d55a054c">
             <mxGeometry as="geometry" relative="1">
               <Array as="points">
@@ -1292,7 +1292,7 @@
             </mxGeometry>
           </mxCell>
         </object>
-        <object id="c14e75861ab50bfdd" label="" tooltip="spawn_animal → SpeciesConfig (1 reference)">
+        <object id="c14e75861ab50bfdd" label="" tooltip="spawn_animal → AttributesConfig (1 reference)">
           <mxCell style="edgeStyle=none;rounded=1;arcSize=12;html=1;jumpStyle=none;dashed=1;dashPattern=6 4;endArrow=blockThin;endFill=1;endSize=6;startArrow=none;strokeColor=#808080;strokeOpacity=55;strokeWidth=1.25;exitX=0.0909;exitY=1.0000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.0500;entryY=0.1364;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="calls" source="cfa42b5d1c7164ee4" target="cd89cf6a2d55a054c">
             <mxGeometry as="geometry" relative="1">
               <Array as="points">
@@ -1606,7 +1606,7 @@
             </mxGeometry>
           </mxCell>
         </object>
-        <object id="c7dc3794fba0f661d" label="" tooltip="attempt_hunt → SpeciesConfig (2 references)">
+        <object id="c7dc3794fba0f661d" label="" tooltip="attempt_hunt → AttributesConfig (2 references)">
           <mxCell style="edgeStyle=none;rounded=1;arcSize=12;html=1;jumpStyle=none;dashed=1;dashPattern=6 4;endArrow=blockThin;endFill=1;endSize=6;startArrow=none;strokeColor=#808080;strokeOpacity=55;strokeWidth=1.25;exitX=0.0000;exitY=0.6667;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.0000;entryY=0.0455;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="calls" source="cfa5632b6a623e7bd" target="cd89cf6a2d55a054c">
             <mxGeometry as="geometry" relative="1">
               <Array as="points">
@@ -1734,7 +1734,7 @@
             </mxGeometry>
           </mxCell>
         </object>
-        <object id="c0c1c7e6cb74365f8" label="" tooltip="age_and_breed → SpeciesConfig (1 reference)">
+        <object id="c0c1c7e6cb74365f8" label="" tooltip="age_and_breed → AttributesConfig (1 reference)">
           <mxCell style="edgeStyle=none;rounded=1;arcSize=12;html=1;jumpStyle=none;dashed=1;dashPattern=6 4;endArrow=blockThin;endFill=1;endSize=6;startArrow=none;strokeColor=#808080;strokeOpacity=55;strokeWidth=1.25;exitX=0.0833;exitY=0.0000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.0000;entryY=0.0909;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="calls" source="ceddd776f80c4e03a" target="cd89cf6a2d55a054c">
             <mxGeometry as="geometry" relative="1">
               <Array as="points">
@@ -1985,7 +1985,7 @@
             </mxGeometry>
           </mxCell>
         </object>
-        <object id="ca054fd7d74a2f3fb" label="" tooltip="move_animal → SpeciesConfig (1 reference)">
+        <object id="ca054fd7d74a2f3fb" label="" tooltip="move_animal → AttributesConfig (1 reference)">
           <mxCell style="edgeStyle=none;rounded=1;arcSize=12;html=1;jumpStyle=none;dashed=1;dashPattern=6 4;endArrow=blockThin;endFill=1;endSize=6;startArrow=none;strokeColor=#808080;strokeOpacity=55;strokeWidth=1.25;exitX=0.2000;exitY=0.0000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.0500;entryY=0.1364;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="calls" source="cdd3714502ea16e63" target="cd89cf6a2d55a054c">
             <mxGeometry as="geometry" relative="1">
               <Array as="points">

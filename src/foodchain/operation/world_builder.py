@@ -295,7 +295,7 @@ def build_world_fields(
     any_passable = np.zeros((height, width), dtype=np.bool_)
 
     for s_idx, entry in enumerate(populations):
-        sp = entry.species
+        sp = entry.attributes
         sp_speed_lut = np.array(
             [
                 sp.terrain_speed_affinities.get(spec.name, spec.base_speed_mult)

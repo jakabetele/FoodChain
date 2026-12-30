@@ -122,10 +122,9 @@ class SpeciesGenomeSpec(BaseModel):
         return self
 
 
-class SpeciesConfig(BaseModel):
+class AttributesConfig(BaseModel):
     """Profile defining static species ecology, rendering, and genome priors."""
 
-    name: str = Field(description="Unique species identifier.")
     guild: TrophicGuild = Field(description="Ecological trophic guild.")
     color_rgb: tuple[int, int, int] = Field(
         description="RGB color tuple in [0, 255] for direct framebuffer rendering.",
@@ -200,23 +199,6 @@ class SpeciesConfig(BaseModel):
     genome: SpeciesGenomeSpec = Field(
         description="Statistical priors and bounds for all twelve evolvable genes.",
     )
-
-    @field_validator("name")
-    @classmethod
-    def validate_name(cls, value: str) -> str:
-        """
-        Validate and normalize the species name to trimmed lowercase.
-
-        Args:
-            value (str): Raw species name string.
-
-        Returns:
-            str: Trimmed lowercase species identifier.
-        """
-        cleaned = value.strip().lower()
-        if not cleaned:
-            raise ValueError("'name' must be a non-empty species identifier.")
-        return cleaned
 
     @field_validator("color_rgb")
     @classmethod
@@ -294,7 +276,7 @@ class SpeciesConfig(BaseModel):
 
 class PopulationEntry(BaseModel):
     """Initial population specification via exact count or map-scale density."""
-
+    name: str = Field(description="Unique species identifier.")
     count: int | None = Field(
         default=None,
         ge=0,
@@ -305,7 +287,24 @@ class PopulationEntry(BaseModel):
         ge=0.0,
         description="Alternative map-scale spawn density per 10,000 passable cells.",
     )
-    species: SpeciesConfig = Field(description="Species profile for spawned individuals.")
+    attributes: AttributesConfig = Field(description="Species profile for spawned individuals.")
+
+    @field_validator("name")
+    @classmethod
+    def validate_name(cls, value: str) -> str:
+        """
+        Validate and normalize the species name to trimmed lowercase.
+
+        Args:
+            value (str): Raw species name string.
+
+        Returns:
+            str: Trimmed lowercase species identifier.
+        """
+        cleaned = value.strip().lower()
+        if not cleaned:
+            raise ValueError("'name' must be a non-empty species identifier.")
+        return cleaned
 
     @model_validator(mode="after")
     def validate_sizing_mode(self) -> "PopulationEntry":

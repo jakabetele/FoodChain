@@ -169,21 +169,21 @@ def run_simulation(
     tables = build_species_tables(config, world_fields)
     rng = create_rng(config.simulation.seed)
 
-    species_names = [entry.species.name for entry in config.populations]
+    species_names = [entry.name for entry in config.populations]
     species_colors = {
-        entry.species.name: entry.species.color_rgb for entry in config.populations
+        entry.name: entry.attributes.color_rgb for entry in config.populations
     }
 
     pop = spawn_initial_population(config, world_fields, rng)
 
     max_vision = max(
-        (entry.species.genome.vision_range.max_val for entry in config.populations),
+        (entry.attributes.genome.vision_range.max_val for entry in config.populations),
         default=16.0,
     )
     sense_bucket = max(4, math.ceil(max_vision * 0.5))
     max_interact = max(
         (
-            max(entry.species.attack_range, entry.species.mating_range)
+            max(entry.attributes.attack_range, entry.attributes.mating_range)
             for entry in config.populations
         ),
         default=4.0,

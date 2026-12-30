@@ -13,7 +13,7 @@ from foodchain.schema.genetics import (
 )
 from foodchain.schema.population import PopulationSoA, Sex
 from foodchain.schema.simulation import FoodChainConfig
-from foodchain.schema.species import PopulationEntry, SpeciesConfig
+from foodchain.schema.species import PopulationEntry, AttributesConfig
 from foodchain.schema.terrain import WorldFields
 from foodchain.utils.custom_logging import get_logger
 from foodchain.utils.rng import (
@@ -67,7 +67,7 @@ def genome_bounds_arrays(
     max_bounds = np.empty((num_species, NUM_GENES), dtype=np.float32)
 
     for s_idx, entry in enumerate(populations):
-        spec = entry.species.genome
+        spec = entry.attributes.genome
         for g_idx, field_name in enumerate(_GENE_FIELD_ORDER):
             dist: TraitDistribution = getattr(spec, field_name)
             min_bounds[s_idx, g_idx] = dist.min_val
@@ -77,7 +77,7 @@ def genome_bounds_arrays(
 
 
 def sample_initial_genomes(
-    species: SpeciesConfig,
+    species: AttributesConfig,
     count: int,
     rng: np.random.Generator,
 ) -> np.ndarray:
@@ -88,7 +88,7 @@ def sample_initial_genomes(
     and strictly positive Log-Normal sampling for physical/time/count traits.
 
     Args:
-        species (SpeciesConfig): Species profile containing genome priors and bounds.
+        species (AttributesConfig): Species profile containing genome priors and bounds.
         count (int): Number of individual genomes to sample.
         rng (np.random.Generator): NumPy random generator instance.
 
@@ -307,7 +307,7 @@ def spawn_initial_population(
         num_passable = len(px)
         if num_passable == 0:
             raise ValueError(
-                f"Terrain grid has no passable cells for species '{entry.species.name}'."
+                f"Terrain grid has no passable cells for species '{entry.name}'."
             )
         passable_coords.append((px, py))
 
@@ -329,7 +329,7 @@ def spawn_initial_population(
         if cnt <= 0:
             continue
 
-        sp = entry.species
+        sp = entry.attributes
         px, py = passable_coords[s_idx]
         chosen = rng.integers(0, len(px), size=cnt)
         end = cursor + cnt

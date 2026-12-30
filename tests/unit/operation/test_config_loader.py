@@ -27,7 +27,7 @@ class TestConfigLoaderV2:
 
         # THEN all five savannah species and predation/competition rules load cleanly
         assert default_path.is_file()
-        names = {entry.species.name for entry in config.populations}
+        names = {entry.name for entry in config.populations}
         assert names == {"lion", "cheetah", "zebra", "gazelle", "rabbit"}
         assert len(config.interactions) >= 6
 

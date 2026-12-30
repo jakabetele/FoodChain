@@ -11,7 +11,7 @@ from foodchain.operation.world_builder import (
     _bfs_geodesic_water_flow,
     build_world_fields,
 )
-from foodchain.schema.species import PopulationEntry, SpeciesConfig
+from foodchain.schema.species import PopulationEntry, AttributesConfig
 from foodchain.schema.terrain import MapConfig, MapSourceType, TerrainCellSpec
 
 
@@ -32,7 +32,7 @@ class TestWorldBuilder:
             default_terrain="grass",
             terrains=[TerrainCellSpec(**t) for t in sample_terrains_payload],
         )
-        pop = [PopulationEntry(count=5, species=SpeciesConfig(**sample_herbivore_payload))]
+        pop = [PopulationEntry(count=5, species=AttributesConfig(**sample_herbivore_payload))]
 
         # WHEN building WorldFields
         world = build_world_fields(map_cfg, pop)
@@ -67,7 +67,7 @@ class TestWorldBuilder:
             water_shore_radius=1,
             terrains=[TerrainCellSpec(**t) for t in sample_terrains_payload],
         )
-        pop = [PopulationEntry(count=2, species=SpeciesConfig(**sample_herbivore_payload))]
+        pop = [PopulationEntry(count=2, species=AttributesConfig(**sample_herbivore_payload))]
 
         # WHEN building WorldFields
         world = build_world_fields(map_cfg, pop)
@@ -103,8 +103,8 @@ class TestWorldBuilder:
             terrains=[TerrainCellSpec(**t) for t in sample_terrains_payload],
         )
         pops = [
-            PopulationEntry(count=1, species=SpeciesConfig(**sample_herbivore_payload)),
-            PopulationEntry(count=1, species=SpeciesConfig(**amphib)),
+            PopulationEntry(count=1, species=AttributesConfig(**sample_herbivore_payload)),
+            PopulationEntry(count=1, species=AttributesConfig(**amphib)),
         ]
 
         # WHEN building WorldFields
@@ -132,7 +132,7 @@ class TestWorldBuilder:
             image_path=img_path,
             terrains=[TerrainCellSpec(**t) for t in sample_terrains_payload],
         )
-        pops = [PopulationEntry(count=1, species=SpeciesConfig(**sample_herbivore_payload))]
+        pops = [PopulationEntry(count=1, species=AttributesConfig(**sample_herbivore_payload))]
 
         # WHEN / THEN building WorldFields raises ValueError
         with pytest.raises(ValueError, match="Unmapped RGB color"):

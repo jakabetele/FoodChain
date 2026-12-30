@@ -27,7 +27,7 @@ class TestLoadConfig:
 
         # THEN default_path exists and the parsed config contains all five species
         assert default_path.is_file()
-        species_names = {entry.species.name for entry in config.populations}
+        species_names = {entry.name for entry in config.populations}
         assert species_names == {"lion", "cheetah", "zebra", "gazelle", "rabbit"}
 
     def test_loads_custom_yaml_file(self, repo_root: Path) -> None:

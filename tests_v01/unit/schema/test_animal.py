@@ -12,7 +12,7 @@ from foodchain_v01.schema.animal import (
     Gender,
     MaturityWindow,
     PopulationEntry,
-    SpeciesConfig,
+    AttributesConfig,
 )
 
 
@@ -109,20 +109,20 @@ class TestFertilityConfig:
             )
 
 
-class TestSpeciesConfig:
-    """Unit tests for the SpeciesConfig schema."""
+class TestAttributesConfig:
+    """Unit tests for the AttributesConfig schema."""
 
     def test_valid_species_normalizes_name_and_color(
         self, sample_species_payload: dict[str, Any]
     ) -> None:
-        """SpeciesConfig should trim and normalize species name to lowercase."""
+        """AttributesConfig should trim and normalize species name to lowercase."""
         # GIVEN a valid species payload with padded mixed-case name
         payload = dict(sample_species_payload)
         payload["name"] = "  RaBbIt  "
         payload["color"] = "  gray "
 
-        # WHEN instantiating SpeciesConfig
-        species = SpeciesConfig(**payload)
+        # WHEN instantiating AttributesConfig
+        species = AttributesConfig(**payload)
 
         # THEN name is trimmed lowercase and color is trimmed
         assert species.name == "rabbit"
@@ -156,9 +156,9 @@ class TestSpeciesConfig:
         payload = dict(sample_species_payload)
         payload[field] = value
 
-        # WHEN / THEN instantiating SpeciesConfig raises ValidationError
+        # WHEN / THEN instantiating AttributesConfig raises ValidationError
         with pytest.raises(ValidationError):
-            SpeciesConfig(**payload)
+            AttributesConfig(**payload)
 
 
 class TestPopulationEntryAndAnimalState:
@@ -172,7 +172,7 @@ class TestPopulationEntryAndAnimalState:
 
         # WHEN / THEN instantiating PopulationEntry raises ValidationError
         with pytest.raises(ValidationError):
-            PopulationEntry(count=-1, species=SpeciesConfig(**sample_species_payload))
+            PopulationEntry(count=-1, species=AttributesConfig(**sample_species_payload))
 
     def test_animal_state_valid_instantiation(self) -> None:
         """Valid runtime fields should instantiate AnimalState with defaults."""

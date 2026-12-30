@@ -28,9 +28,9 @@ class TestFramebufferAndAsyncWriter:
         )
         world = build_world_fields(cfg.map, cfg.populations)
         pop = spawn_initial_population(cfg, world, create_rng(42))
-        species_names = [entry.species.name for entry in cfg.populations]
+        species_names = [entry.name for entry in cfg.populations]
         species_colors = {
-            entry.species.name: entry.species.color_rgb for entry in cfg.populations
+            entry.name: entry.attributes.color_rgb for entry in cfg.populations
         }
         m0 = compute_epoch_metrics(0, pop, world, species_names, 0, 0, 0)
 

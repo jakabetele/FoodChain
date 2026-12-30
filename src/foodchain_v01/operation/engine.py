@@ -20,7 +20,7 @@ from foodchain_v01.operation.map_builder import (
     compute_alpha_grid,
     regenerate_terrain,
 )
-from foodchain_v01.schema.animal import AnimalState, SpeciesConfig
+from foodchain_v01.schema.animal import AnimalState, AttributesConfig
 from foodchain_v01.schema.simulation import (
     FoodChainConfig,
     RunMode,
@@ -61,7 +61,7 @@ def build_spatial_index(
 def _resolve_pair_interaction(
     animal_a: AnimalState,
     animal_b: AnimalState,
-    species_map: dict[str, SpeciesConfig],
+    species_map: dict[str, AttributesConfig],
     food_web_sets: dict[str, set[str]],
     rng: random.Random,
 ) -> None:
@@ -71,7 +71,7 @@ def _resolve_pair_interaction(
     Args:
         animal_a (AnimalState): First interacting animal.
         animal_b (AnimalState): Second interacting animal.
-        species_map (dict[str, SpeciesConfig]): Lookup of species configs by name.
+        species_map (dict[str, AttributesConfig]): Lookup of species configs by name.
         food_web_sets (dict[str, set[str]]): Precomputed predator-to-prey sets.
         rng (random.Random): Pseudo-random number generator instance.
 
@@ -81,27 +81,27 @@ def _resolve_pair_interaction(
     if animal_a is animal_b or not animal_a.alive or not animal_b.alive:
         return
 
-    if animal_b.species in food_web_sets[animal_a.species]:
+    if animal_b.attributes in food_web_sets[animal_a.attributes]:
         attempt_hunt(
             animal_a,
             animal_b,
-            species_map[animal_a.species],
-            species_map[animal_b.species],
+            species_map[animal_a.attributes],
+            species_map[animal_b.attributes],
             rng,
         )
-    elif animal_a.species in food_web_sets[animal_b.species]:
+    elif animal_a.attributes in food_web_sets[animal_b.attributes]:
         attempt_hunt(
             animal_b,
             animal_a,
-            species_map[animal_b.species],
-            species_map[animal_a.species],
+            species_map[animal_b.attributes],
+            species_map[animal_a.attributes],
             rng,
         )
 
 
 def resolve_predation(
     animals: list[AnimalState],
-    species_map: dict[str, SpeciesConfig],
+    species_map: dict[str, AttributesConfig],
     food_web_sets: dict[str, set[str]],
     rng: random.Random,
 ) -> None:
@@ -110,7 +110,7 @@ def resolve_predation(
 
     Args:
         animals (list[AnimalState]): Shuffled living animal population for the turn.
-        species_map (dict[str, SpeciesConfig]): Lookup of species configs by name.
+        species_map (dict[str, AttributesConfig]): Lookup of species configs by name.
         food_web_sets (dict[str, set[str]]): Precomputed predator-to-prey sets.
         rng (random.Random): Pseudo-random number generator instance.
 
@@ -125,7 +125,7 @@ def resolve_predation(
         if not is_animal_alive(animal):
             continue
 
-        feed_range = species_map[animal.species].feed_range
+        feed_range = species_map[animal.attributes].feed_range
         if feed_range <= 0.0:
             continue
 
@@ -174,11 +174,11 @@ def capture_snapshot(
     alive_animals = [animal for animal in animals if animal.alive]
     counts = dict.fromkeys(configured_species, 0)
     for animal in alive_animals:
-        counts[animal.species] = counts.get(animal.species, 0) + 1
+        counts[animal.attributes] = counts.get(animal.attributes, 0) + 1
 
     return StepSnapshot(
         step=step,
-        animal_species=[animal.species for animal in alive_animals],
+        animal_species=[animal.attributes for animal in alive_animals],
         animal_colors=[animal.color for animal in alive_animals],
         animal_x=np.array([animal.x for animal in alive_animals], dtype=np.int32),
         animal_y=np.array([animal.y for animal in alive_animals], dtype=np.int32),
@@ -191,7 +191,7 @@ def capture_snapshot(
 def execute_step(
     animals: list[AnimalState],
     grid: TerrainGrid,
-    species_map: dict[str, SpeciesConfig],
+    species_map: dict[str, AttributesConfig],
     food_web_sets: dict[str, set[str]],
     rng: random.Random,
     max_move_attempts: int,
@@ -205,7 +205,7 @@ def execute_step(
     Args:
         animals (list[AnimalState]): Animals alive at the start of the turn.
         grid (TerrainGrid): Mutable simulation terrain grid.
-        species_map (dict[str, SpeciesConfig]): Lookup of species configs by name.
+        species_map (dict[str, AttributesConfig]): Lookup of species configs by name.
         food_web_sets (dict[str, set[str]]): Precomputed predator-to-prey sets.
         rng (random.Random): Pseudo-random number generator instance.
         max_move_attempts (int): Maximum directional attempts per move.
@@ -218,7 +218,7 @@ def execute_step(
     for animal in animals:
         move_animal(
             animal,
-            species_map[animal.species],
+            species_map[animal.attributes],
             grid,
             rng,
             max_attempts=max_move_attempts,
@@ -227,13 +227,13 @@ def execute_step(
     resolve_predation(animals, species_map, food_web_sets, rng)
 
     for animal in animals:
-        graze_cell(animal, grid, food_web_sets[animal.species])
+        graze_cell(animal, grid, food_web_sets[animal.attributes])
 
     regenerate_terrain(grid)
 
     next_generation: list[AnimalState] = []
     for animal in animals:
-        offspring = age_and_breed(animal, species_map[animal.species], rng)
+        offspring = age_and_breed(animal, species_map[animal.attributes], rng)
         if is_animal_alive(animal):
             next_generation.append(animal)
         next_generation.extend(offspring)
@@ -258,10 +258,10 @@ def run_simulation(
     terrain_grid = grid if grid is not None else build_terrain_grid(config.map)
     rng = create_rng(config.simulation.seed)
 
-    species_map = {entry.species.name: entry.species for entry in config.populations}
-    configured_species = [entry.species.name for entry in config.populations]
+    species_map = {entry.name: entry.attributes for entry in config.populations}
+    configured_species = [entry.name for entry in config.populations]
     species_colors = {
-        entry.species.name: entry.species.color for entry in config.populations
+        entry.name: entry.attributes.color for entry in config.populations
     }
     food_web_sets = {
         predator: set(targets) for predator, targets in config.food_web.items()

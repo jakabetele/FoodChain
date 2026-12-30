@@ -62,7 +62,7 @@ def build_species_tables(
     num_species = len(config.populations)
     num_terrains = len(world.terrain_names)
     species_to_idx = {
-        entry.species.name: idx for idx, entry in enumerate(config.populations)
+        entry.name: idx for idx, entry in enumerate(config.populations)
     }
     terrain_to_idx = {name: idx for idx, name in enumerate(world.terrain_names)}
 
@@ -87,7 +87,7 @@ def build_species_tables(
     is_scavenger = np.zeros(num_species, dtype=np.bool_)
 
     for s_idx, entry in enumerate(config.populations):
-        sp = entry.species
+        sp = entry.attributes
         for t_name in sp.edible_terrains:
             edible_mask[s_idx, terrain_to_idx[t_name]] = True
         attack_range[s_idx] = sp.attack_range

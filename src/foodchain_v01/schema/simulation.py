@@ -186,7 +186,7 @@ class FoodChainConfig(BaseModel):
         """
         species_names: set[str] = set()
         for entry in self.populations:
-            name = entry.species.name
+            name = entry.name
             if name in species_names:
                 raise ValueError(f"Duplicate species '{name}' in 'populations'.")
             species_names.add(name)

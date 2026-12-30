@@ -17,7 +17,7 @@ from foodchain_v01.operation.biology import (
     spawn_population,
 )
 from foodchain_v01.operation.map_builder import build_terrain_grid
-from foodchain_v01.schema.animal import AnimalState, Gender, PopulationEntry, SpeciesConfig
+from foodchain_v01.schema.animal import AnimalState, Gender, PopulationEntry, AttributesConfig
 from foodchain_v01.schema.terrain import MapConfig, MapSourceType, TerrainCellSpec
 from foodchain_v01.utils.rng import create_rng
 
@@ -62,7 +62,7 @@ class TestSpawningAndLiveness:
         pixels = np.full((3, 3, 3), fill_value=[128, 128, 128], dtype=np.uint8)
         pixels[2, 1] = [0, 128, 0]  # bottom row (y=0 after flip), x=1
         grid = _build_grid_from_pixels(tmp_path, pixels, sample_terrains_payload)
-        species = SpeciesConfig(**sample_species_payload)
+        species = AttributesConfig(**sample_species_payload)
         rng = create_rng(seed=7)
 
         # WHEN spawning 10 animals onto the grid
@@ -83,7 +83,7 @@ class TestSpawningAndLiveness:
         # GIVEN a 2x2 all-rock terrain grid
         pixels = np.full((2, 2, 3), fill_value=[128, 128, 128], dtype=np.uint8)
         grid = _build_grid_from_pixels(tmp_path, pixels, sample_terrains_payload)
-        species = SpeciesConfig(**sample_species_payload)
+        species = AttributesConfig(**sample_species_payload)
 
         # WHEN / THEN spawning raises ValueError
         with pytest.raises(ValueError, match="no passable cells"):
@@ -133,7 +133,7 @@ class TestMovement:
             terrains=[TerrainCellSpec(**item) for item in sample_terrains_payload],
         )
         grid = build_terrain_grid(map_config)
-        species = SpeciesConfig(**sample_species_payload)
+        species = AttributesConfig(**sample_species_payload)
         rng = create_rng(seed=42)
         animal = spawn_animal(species, x=0, y=0, rng=rng)
 
@@ -160,7 +160,7 @@ class TestMovement:
         payload = dict(sample_species_payload)
         payload["mobility"] = {"mean": 8.0, "std": 0.0}
         payload["unit_energy_consumption"] = 0.01
-        species = SpeciesConfig(**payload)
+        species = AttributesConfig(**payload)
         rng = create_rng(seed=3)
         animal = spawn_animal(species, x=15, y=15, rng=rng)
         animal.energy = 1.0
@@ -185,7 +185,7 @@ class TestMovement:
         pixels = np.full((3, 3, 3), fill_value=[128, 128, 128], dtype=np.uint8)
         pixels[1, 1] = [0, 128, 0]
         grid = _build_grid_from_pixels(tmp_path, pixels, sample_terrains_payload)
-        species = SpeciesConfig(**sample_species_payload)
+        species = AttributesConfig(**sample_species_payload)
         rng = create_rng(seed=5)
         animal = spawn_animal(species, x=1, y=1, rng=rng)
         initial_energy = animal.energy
@@ -216,8 +216,8 @@ class TestHuntingAndGrazing:
         prey_payload["fight_stat"] = {"mean": 5.0, "std": 0.0}
         prey_payload["nutrition_value"] = 0.5
 
-        pred_spec = SpeciesConfig(**pred_payload)
-        prey_spec = SpeciesConfig(**prey_payload)
+        pred_spec = AttributesConfig(**pred_payload)
+        prey_spec = AttributesConfig(**prey_payload)
         rng = create_rng(seed=10)
 
         predator = spawn_animal(pred_spec, x=5, y=5, rng=rng)
@@ -247,8 +247,8 @@ class TestHuntingAndGrazing:
         prey_payload["fight_stat"] = {"mean": 30.0, "std": 0.0}
         prey_payload["fight_cost"] = 0.05
 
-        pred_spec = SpeciesConfig(**pred_payload)
-        prey_spec = SpeciesConfig(**prey_payload)
+        pred_spec = AttributesConfig(**pred_payload)
+        prey_spec = AttributesConfig(**prey_payload)
         predator = spawn_animal(pred_spec, x=1, y=1, rng=create_rng(seed=1))
         predator.energy = 0.3
         prey = spawn_animal(prey_spec, x=1, y=1, rng=create_rng(seed=2))
@@ -279,7 +279,7 @@ class TestHuntingAndGrazing:
             terrains=[TerrainCellSpec(**item) for item in sample_terrains_payload],
         )
         grid = build_terrain_grid(map_config)
-        species = SpeciesConfig(**sample_species_payload)
+        species = AttributesConfig(**sample_species_payload)
         rng = create_rng(seed=1)
 
         r1 = spawn_animal(species, x=1, y=1, rng=rng)
@@ -316,7 +316,7 @@ class TestAgingAndBreeding:
         }
         payload["breeding_cost_per_offspring"] = 0.1
         payload["min_energy_to_breed"] = 0.2
-        species = SpeciesConfig(**payload)
+        species = AttributesConfig(**payload)
 
         mother = AnimalState(
             species="rabbit",
@@ -355,7 +355,7 @@ class TestAgingAndBreeding:
         }
         payload["breeding_cost_per_offspring"] = 0.1
         payload["min_energy_to_breed"] = 0.1
-        species = SpeciesConfig(**payload)
+        species = AttributesConfig(**payload)
 
         mother = AnimalState(
             species="rabbit",
@@ -387,7 +387,7 @@ class TestAgingAndBreeding:
             "offspring_mean": 2.0,
             "offspring_std": 0.0,
         }
-        species = SpeciesConfig(**payload)
+        species = AttributesConfig(**payload)
         animal = AnimalState(
             species="rabbit",
             color="gray",

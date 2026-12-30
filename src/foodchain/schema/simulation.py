@@ -244,15 +244,15 @@ class FoodChainConfig(BaseModel):
         terrain_names = {terrain.name for terrain in self.map.terrains}
 
         for entry in self.populations:
-            name = entry.species.name
+            name = entry.name
             if name in species_names:
                 raise ValueError(f"Duplicate species '{name}' in 'populations'.")
             species_names.add(name)
 
             referenced_terrains = (
-                set(entry.species.edible_terrains)
-                | set(entry.species.terrain_speed_affinities.keys())
-                | set(entry.species.terrain_energy_affinities.keys())
+                set(entry.attributes.edible_terrains)
+                | set(entry.attributes.terrain_speed_affinities.keys())
+                | set(entry.attributes.terrain_energy_affinities.keys())
             )
             unknown_terrains = sorted(referenced_terrains - terrain_names)
             if unknown_terrains:

@@ -39,19 +39,19 @@ map:
       is_water: false
 
 populations:
-  - count: 24
-    species:
-      name: "lion"
+  - name: "lion"
+    count: 30
+    attributes:
       guild: "carnivore"
       color_rgb: [255, 140, 0]
-      attack_range: 4.5
+      attack_range: 8
       mating_range: 8.0
       social_radius: 26.0
       initial_energy_ratio: 0.85
       initial_hydration_ratio: 0.9
-      min_breed_energy_ratio: 0.5
+      min_breed_energy_ratio: 0.4
       min_breed_hydration_ratio: 0.4
-      conception_probability: 0.5
+      conception_probability: 0.6
       grazing_rate: 0.0
       drinking_rate: 30.0
       edible_terrains: []
@@ -67,21 +67,21 @@ populations:
         gregariousness: {mean: 0.35, std: 0.15, min_val: -1.0, max_val: 1.0}
         risk_tolerance: {mean: 0.75, std: 0.1, min_val: 0.1, max_val: 1.0}
         parental_investment: {mean: 0.55, std: 0.08, min_val: 0.2, max_val: 0.95}
-        breeding_cooldown: {mean: 10.0, std: 2.0, min_val: 4.0, max_val: 22.0}
+        breeding_cooldown: {mean: 6.0, std: 2.0, min_val: 4.0, max_val: 22.0}
 
-  - count: 24
-    species:
-      name: "cheetah"
+  - name: "cheetah"
+    count: 30
+    attributes:
       guild: "carnivore"
       color_rgb: [255, 215, 0]
-      attack_range: 4.2
+      attack_range: 10
       mating_range: 8.0
       social_radius: 22.0
       initial_energy_ratio: 0.85
       initial_hydration_ratio: 0.9
-      min_breed_energy_ratio: 0.48
+      min_breed_energy_ratio: 0.4
       min_breed_hydration_ratio: 0.4
-      conception_probability: 0.5
+      conception_probability: 0.75
       grazing_rate: 0.0
       drinking_rate: 24.0
       edible_terrains: []
@@ -97,11 +97,11 @@ populations:
         gregariousness: {mean: -0.45, std: 0.15, min_val: -1.0, max_val: 1.0}
         risk_tolerance: {mean: 0.55, std: 0.1, min_val: 0.1, max_val: 0.95}
         parental_investment: {mean: 0.5, std: 0.08, min_val: 0.2, max_val: 0.9}
-        breeding_cooldown: {mean: 9.0, std: 1.5, min_val: 4.0, max_val: 20.0}
+        breeding_cooldown: {mean: 6.0, std: 1.5, min_val: 4.0, max_val: 20.0}
 
-  - count: 70
-    species:
-      name: "zebra"
+  - name: "zebra"
+    count: 70
+    attributes:
       guild: "herbivore"
       color_rgb: [25, 25, 25]
       attack_range: 2.0
@@ -129,9 +129,9 @@ populations:
         parental_investment: {mean: 0.55, std: 0.08, min_val: 0.2, max_val: 0.9}
         breeding_cooldown: {mean: 8.0, std: 1.5, min_val: 4.0, max_val: 18.0}
 
-  - count: 80
-    species:
-      name: "gazelle"
+  - name: "gazelle"
+    count: 80
+    attributes:
       guild: "herbivore"
       color_rgb: [195, 110, 50]
       attack_range: 1.8
@@ -159,9 +159,9 @@ populations:
         parental_investment: {mean: 0.5, std: 0.08, min_val: 0.2, max_val: 0.9}
         breeding_cooldown: {mean: 7.0, std: 1.5, min_val: 3.0, max_val: 16.0}
 
-  - count: 160
-    species:
-      name: "rabbit"
+  - name: "rabbit"
+    count: 160
+    attributes:
       guild: "herbivore"
       color_rgb: [220, 220, 225]
       attack_range: 1.5
@@ -171,7 +171,7 @@ populations:
       initial_hydration_ratio: 0.9
       min_breed_energy_ratio: 0.45
       min_breed_hydration_ratio: 0.4
-      conception_probability: 0.58
+      conception_probability: 0.45
       grazing_rate: 4.2
       drinking_rate: 10.0
       edible_terrains: ["grass"]
@@ -200,10 +200,10 @@ interactions:
   - {actor: "cheetah", target: "lion", kind: "competition", efficiency: 0.5}
 
 simulation:
-  run_mode: "limited"
-  max_steps: 80
-  min_species: 2
-  seed: 42
+  run_mode: "endless"
+  max_steps: 200
+  min_species: 5
+  seed: null
   backend: "cpu_numba"
   policy: "utility"
   sub_step_size: 1.0

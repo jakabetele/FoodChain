@@ -165,7 +165,7 @@ def run(config: FoodChainConfig) -> tuple[SimulationResult, list[Path]]:
     )
 
     species_colors = {
-        entry.species.name: entry.species.color_rgb for entry in config.populations
+        entry.name: entry.attributes.color_rgb for entry in config.populations
     }
     artifacts: list[Path] = []
     streamed_metrics: list[EpochMetrics] = []

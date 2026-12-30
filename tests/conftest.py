@@ -44,7 +44,7 @@ def sample_genome_payload() -> dict[str, Any]:
 @pytest.fixture
 def sample_herbivore_payload(sample_genome_payload: dict[str, Any]) -> dict[str, Any]:
     """
-    Provide a valid herbivore SpeciesConfig dictionary payload.
+    Provide a valid herbivore AttributesConfig dictionary payload.
 
     Args:
         sample_genome_payload (dict[str, Any]): Valid genome specification payload.
@@ -74,7 +74,7 @@ def sample_herbivore_payload(sample_genome_payload: dict[str, Any]) -> dict[str,
 @pytest.fixture
 def sample_carnivore_payload(sample_genome_payload: dict[str, Any]) -> dict[str, Any]:
     """
-    Provide a valid carnivore SpeciesConfig dictionary payload.
+    Provide a valid carnivore AttributesConfig dictionary payload.
 
     Args:
         sample_genome_payload (dict[str, Any]): Valid genome specification payload.

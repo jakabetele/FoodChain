@@ -5,7 +5,7 @@ import random
 
 import numpy as np
 
-from foodchain_v01.schema.animal import AnimalState, Gender, PopulationEntry, SpeciesConfig
+from foodchain_v01.schema.animal import AnimalState, Gender, PopulationEntry, AttributesConfig
 from foodchain_v01.schema.terrain import TerrainGrid
 from foodchain_v01.utils.custom_logging import get_logger
 from foodchain_v01.utils.rng import sample_gaussian
@@ -30,7 +30,7 @@ def is_animal_alive(animal: AnimalState) -> bool:
 
 
 def spawn_animal(
-    species: SpeciesConfig,
+    species: AttributesConfig,
     x: int,
     y: int,
     rng: random.Random,
@@ -39,7 +39,7 @@ def spawn_animal(
     Create a single newly spawned animal at the given grid coordinates.
 
     Args:
-        species (SpeciesConfig): Biological traits for the species.
+        species (AttributesConfig): Biological traits for the species.
         x (int): Horizontal spawn coordinate in [0, width).
         y (int): Vertical spawn coordinate in [0, height).
         rng (random.Random): Pseudo-random number generator instance.
@@ -96,7 +96,7 @@ def spawn_population(
             cell_idx = rng.randrange(num_passable)
             x_coord = int(passable_x[cell_idx])
             y_coord = int(passable_y[cell_idx])
-            animals.append(spawn_animal(entry.species, x_coord, y_coord, rng))
+            animals.append(spawn_animal(entry.attributes, x_coord, y_coord, rng))
 
     logger.info(
         "Spawned %d animals across %d configured species.",
@@ -145,7 +145,7 @@ def _is_path_passable(
 
 def move_animal(
     animal: AnimalState,
-    species: SpeciesConfig,
+    species: AttributesConfig,
     grid: TerrainGrid,
     rng: random.Random,
     max_attempts: int = 72,
@@ -155,7 +155,7 @@ def move_animal(
 
     Args:
         animal (AnimalState): Mutable animal state to move.
-        species (SpeciesConfig): Species mobility and energy consumption parameters.
+        species (AttributesConfig): Species mobility and energy consumption parameters.
         grid (TerrainGrid): Terrain grid providing bounds and mobility multipliers.
         rng (random.Random): Pseudo-random number generator instance.
         max_attempts (int): Number of candidate angles tested per distance scale.
@@ -212,8 +212,8 @@ def move_animal(
 def attempt_hunt(
     predator: AnimalState,
     prey: AnimalState,
-    predator_spec: SpeciesConfig,
-    prey_spec: SpeciesConfig,
+    predator_spec: AttributesConfig,
+    prey_spec: AttributesConfig,
     rng: random.Random,
 ) -> bool:
     """
@@ -222,8 +222,8 @@ def attempt_hunt(
     Args:
         predator (AnimalState): Hunting animal state.
         prey (AnimalState): Target prey animal state.
-        predator_spec (SpeciesConfig): Species traits of the predator.
-        prey_spec (SpeciesConfig): Species traits of the prey.
+        predator_spec (AttributesConfig): Species traits of the predator.
+        prey_spec (AttributesConfig): Species traits of the prey.
         rng (random.Random): Pseudo-random number generator instance.
 
     Returns:
@@ -304,7 +304,7 @@ def graze_cell(
 
 def age_and_breed(
     animal: AnimalState,
-    species: SpeciesConfig,
+    species: AttributesConfig,
     rng: random.Random,
 ) -> list[AnimalState]:
     """
@@ -312,7 +312,7 @@ def age_and_breed(
 
     Args:
         animal (AnimalState): Mutable animal state to age and potentially breed.
-        species (SpeciesConfig): Species maturity and fertility rules.
+        species (AttributesConfig): Species maturity and fertility rules.
         rng (random.Random): Pseudo-random number generator instance.
 
     Returns:
