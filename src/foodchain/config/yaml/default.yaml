@@ -50,7 +50,7 @@ map:
 
 populations:
   - name: "lion"
-    count: 30
+    count: 60
     attributes:
       guild: "carnivore"
       color_rgb: [255, 140, 0]
@@ -80,7 +80,7 @@ populations:
         breeding_cooldown: {mean: 6.0, std: 2.0, min_val: 4.0, max_val: 22.0}
 
   - name: "cheetah"
-    count: 30
+    count: 75
     attributes:
       guild: "carnivore"
       color_rgb: [255, 215, 0]
@@ -110,7 +110,7 @@ populations:
         breeding_cooldown: {mean: 6.0, std: 1.5, min_val: 4.0, max_val: 20.0}
 
   - name: "zebra"
-    count: 70
+    count: 150
     attributes:
       guild: "herbivore"
       color_rgb: [25, 25, 25]
@@ -140,7 +140,7 @@ populations:
         breeding_cooldown: {mean: 8.0, std: 1.5, min_val: 4.0, max_val: 18.0}
 
   - name: "gazelle"
-    count: 80
+    count: 150
     attributes:
       guild: "herbivore"
       color_rgb: [195, 110, 50]
@@ -170,7 +170,7 @@ populations:
         breeding_cooldown: {mean: 7.0, std: 1.5, min_val: 3.0, max_val: 16.0}
 
   - name: "rabbit"
-    count: 160
+    count: 300
     attributes:
       guild: "herbivore"
       color_rgb: [220, 220, 225]
