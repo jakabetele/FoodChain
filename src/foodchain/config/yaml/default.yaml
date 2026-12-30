@@ -3,7 +3,7 @@
 
 map:
   source: "image"
-  image_path: "data/map_v02.png"
+  image_path: "../png/map_v03.png"
   default_terrain: "grass"
   water_shore_radius: 2
   terrains:
@@ -36,6 +36,16 @@ map:
       base_speed_mult: 0.0
       base_energy_mult: 4.0
       cover: 0.4
+      is_water: false
+    - name: "sea"
+      rgb: [64, 224, 208]
+      initial_biomass: 0.0
+      max_biomass: 0.0
+      regeneration_rate: 0.0
+      seed_regrowth: 0.0
+      base_speed_mult: 0.0
+      base_energy_mult: 4.0
+      cover: 0.0
       is_water: false
 
 populations:
