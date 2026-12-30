@@ -46,8 +46,8 @@ class TestFoodChainConfigV2:
                 "terrains": sample_terrains_payload,
             },
             "populations": [
-                {"count": 6, "species": sample_carnivore_payload},
-                {"count": 24, "species": sample_herbivore_payload},
+                {"name": "lion", "count": 6, "attributes": sample_carnivore_payload},
+                {"name": "rabbit", "count": 24, "attributes": sample_herbivore_payload},
             ],
             "interactions": [
                 {
@@ -129,7 +129,7 @@ class TestFoodChainConfigV2:
             sample_herbivore_payload,
             sample_terrains_payload,
         )
-        payload["populations"][1]["species"]["edible_terrains"] = ["kelp"]
+        payload["populations"][1]["attributes"]["edible_terrains"] = ["kelp"]
 
         # WHEN / THEN instantiating FoodChainConfig raises ValidationError
         with pytest.raises(ValidationError, match="Unknown terrain"):

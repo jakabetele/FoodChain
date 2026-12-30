@@ -55,8 +55,12 @@ def generate_analytics_dashboard(
     axes = fig.subplots(2, 2)
 
     try:
-        # Panel 1: Population dynamics & total plant biomass.
+        # Panel 1: Population dynamics & total plant biomass with fixed simulation axes.
         ax_pop = axes[0, 0]
+        global_peak = max(
+            (cnt for m in result.metrics for cnt in m.species_counts.values()),
+            default=1,
+        )
         for sp_name, rgb in result.species_colors.items():
             counts = [m.species_counts.get(sp_name, 0) for m in result.metrics]
             ax_pop.plot(
@@ -66,6 +70,8 @@ def generate_analytics_dashboard(
                 linewidth=2.0,
                 label=f"{sp_name} ({counts[-1] if counts else 0})",
             )
+        ax_pop.set_xlim(0, max(1, result.steps_executed))
+        ax_pop.set_ylim(0, max(1, global_peak))
         ax_pop.set_title("Population Trajectories & Biomass")
         ax_pop.set_xlabel("Epoch")
         ax_pop.set_ylabel("Individuals")

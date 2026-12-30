@@ -26,7 +26,7 @@ from foodchain.schema.population import (
     Sex,
 )
 from foodchain.schema.simulation import BackendType
-from foodchain.schema.species import PopulationEntry, AttributesConfig
+from foodchain.schema.species import AttributesConfig, PopulationEntry
 from foodchain.schema.terrain import MapConfig, MapSourceType, TerrainCellSpec
 from foodchain.utils.rng import create_rng
 
@@ -93,7 +93,13 @@ class TestCpuNumbaBackend:
             image_path=img_path,
             terrains=[TerrainCellSpec(**t) for t in sample_terrains_payload],
         )
-        pops = [PopulationEntry(count=1, species=AttributesConfig(**sample_herbivore_payload))]
+        pops = [
+            PopulationEntry(
+                name="rabbit",
+                count=1,
+                attributes=AttributesConfig(**sample_herbivore_payload),
+            )
+        ]
         world = build_world_fields(map_cfg, pops)
         backend = get_compute_backend(BackendType.CPU_NUMBA)
 
@@ -223,7 +229,7 @@ class TestCpuNumbaBackend:
             repo_root / "tests" / "config" / "yaml" / "minimal_simulation.yaml"
         )
         payload = base.model_dump()
-        payload["populations"][1]["species"]["conception_probability"] = 1.0
+        payload["populations"][1]["attributes"]["conception_probability"] = 1.0
         cfg = base.__class__.model_validate(payload)
         world = build_world_fields(cfg.map, cfg.populations)
         tables = build_species_tables(cfg, world)

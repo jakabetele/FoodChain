@@ -10,7 +10,13 @@ from foodchain.operation.config_loader import apply_cli_overrides, load_config
 from foodchain.operation.dashboard import generate_analytics_dashboard
 from foodchain.operation.engine import run_simulation
 from foodchain.operation.exporter import export_session_data
-from foodchain.operation.framebuffer import AsyncVideoWriter, compose_frame
+from foodchain.operation.framebuffer import (
+    AsyncVideoWriter,
+    FrameSpool,
+    compose_frame_from_map,
+    compose_map_frame,
+    compute_fixed_axis_limits,
+)
 from foodchain.schema.population import PopulationSoA
 from foodchain.schema.simulation import (
     BackendType,
@@ -168,40 +174,51 @@ def run(config: FoodChainConfig) -> tuple[SimulationResult, list[Path]]:
         entry.name: entry.attributes.color_rgb for entry in config.populations
     }
     artifacts: list[Path] = []
-    streamed_metrics: list[EpochMetrics] = []
 
     if config.render.enabled:
-        with AsyncVideoWriter(
-            output_dir=config.render.output_dir,
-            filename_stem=config.render.filename_stem,
-            video_format=config.render.video_format,
-            fps=config.render.fps,
-            also_export_gif=config.render.also_export_gif,
-            queue_size=config.render.queue_size,
-        ) as writer:
+        with FrameSpool() as spool:
 
-            def _stream_frame(
+            def _capture_map_frame(
                 _step: int,
                 pop: PopulationSoA,
                 world: WorldFields,
                 metrics: EpochMetrics,
             ) -> None:
-                streamed_metrics.append(metrics)
-                frame = compose_frame(
+                map_rgb = compose_map_frame(
                     world=world,
                     pop=pop,
-                    metrics_history=streamed_metrics,
                     species_colors=species_colors,
-                    total_steps=config.simulation.max_steps,
-                    hud_height=config.render.hud_height,
                     marker_radius=config.render.animal_marker_radius,
                 )
-                writer.submit(frame)
+                spool.append(map_rgb, metrics)
 
             result, final_world, replay_data = run_simulation(
-                config, on_render_epoch=_stream_frame
+                config, on_render_epoch=_capture_map_frame
             )
-        artifacts.extend(writer.output_paths)
+
+            fixed_x_max, fixed_y_max = compute_fixed_axis_limits(
+                result.metrics, result.steps_executed
+            )
+            with AsyncVideoWriter(
+                output_dir=config.render.output_dir,
+                filename_stem=config.render.filename_stem,
+                video_format=config.render.video_format,
+                fps=config.render.fps,
+                also_export_gif=config.render.also_export_gif,
+                queue_size=config.render.queue_size,
+            ) as writer:
+                for map_rgb, frame_step in spool.iter_frames():
+                    history_slice = [m for m in result.metrics if m.step <= frame_step]
+                    frame = compose_frame_from_map(
+                        map_rgb=map_rgb,
+                        metrics_history=history_slice,
+                        species_colors=species_colors,
+                        x_max=fixed_x_max,
+                        y_max=fixed_y_max,
+                        hud_height=config.render.hud_height,
+                    )
+                    writer.submit(frame)
+            artifacts.extend(writer.output_paths)
     else:
         result, final_world, replay_data = run_simulation(config)
 

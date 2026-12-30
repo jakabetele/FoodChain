@@ -53,7 +53,6 @@ def sample_herbivore_payload(sample_genome_payload: dict[str, Any]) -> dict[str,
         dict[str, Any]: Complete rabbit herbivore species dictionary.
     """
     return {
-        "name": "rabbit",
         "guild": "herbivore",
         "color_rgb": (170, 170, 170),
         "attack_range": 1.5,
@@ -87,7 +86,6 @@ def sample_carnivore_payload(sample_genome_payload: dict[str, Any]) -> dict[str,
     pred_genome["base_combat"] = {"mean": 28.0, "std": 3.0, "min_val": 10.0, "max_val": 60.0}
     pred_genome["vision_range"] = {"mean": 24.0, "std": 3.0, "min_val": 8.0, "max_val": 50.0}
     return {
-        "name": "lion",
         "guild": "carnivore",
         "color_rgb": (255, 140, 0),
         "attack_range": 2.5,

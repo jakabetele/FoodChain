@@ -287,7 +287,9 @@ class PopulationEntry(BaseModel):
         ge=0.0,
         description="Alternative map-scale spawn density per 10,000 passable cells.",
     )
-    attributes: AttributesConfig = Field(description="Species profile for spawned individuals.")
+    attributes: AttributesConfig = Field(
+        description="Species profile for spawned individuals.",
+    )
 
     @field_validator("name")
     @classmethod

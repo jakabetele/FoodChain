@@ -52,7 +52,7 @@ class TestConfigLoaderV2:
         base = load_config(
             repo_root / "tests" / "config" / "yaml" / "minimal_simulation.yaml"
         )
-        map_v02 = repo_root / "data" / "map_v02.png"
+        map_v02 = repo_root / "src" / "foodchain" / "config" / "png" / "map_v02.png"
 
         # WHEN applying CLI overrides
         updated = apply_cli_overrides(

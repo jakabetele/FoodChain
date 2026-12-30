@@ -25,9 +25,10 @@ class TestFoodChainV2Integration:
         """All bundled 500x500 PNG maps should run cleanly without entering rock tiles."""
         # GIVEN the default v2 config pointed at a bundled PNG map
         base_cfg = load_config()
+        map_dir = repo_root / "src" / "foodchain" / "config" / "png"
         cfg = apply_cli_overrides(
             base_cfg,
-            map_path=repo_root / "data" / map_filename,
+            map_path=map_dir / map_filename,
             steps=5,
             seed=42,
             disable_video=True,

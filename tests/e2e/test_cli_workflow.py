@@ -65,11 +65,12 @@ class TestFoodChainV2CliE2E:
         # GIVEN default bundled v2 config and multi-terrain map_v02.png
 
         # WHEN running a 4-step session with render_stride=2
+        map_v02 = repo_root / "src" / "foodchain" / "config" / "png" / "map_v02.png"
         completed = subprocess.run(
             [
                 str(cli_executable),
                 "--map",
-                str(repo_root / "data" / "map_v02.png"),
+                str(map_v02),
                 "--output-dir",
                 str(tmp_path),
                 "--steps",

@@ -6,9 +6,9 @@ import pytest
 from pydantic import ValidationError
 
 from foodchain.schema.species import (
+    AttributesConfig,
     InteractionKind,
     PopulationEntry,
-    AttributesConfig,
     SpeciesInteraction,
     TrophicGuild,
 )
@@ -20,24 +20,23 @@ class TestAttributesConfigAndInteraction:
     def test_valid_species_normalizes_identifiers(
         self, sample_herbivore_payload: dict[str, Any]
     ) -> None:
-        """AttributesConfig should normalize species name and edible terrains to lowercase."""
+        """PopulationEntry and AttributesConfig should normalize names and terrains."""
         # GIVEN a valid herbivore payload with mixed-case name and terrain
         payload = dict(sample_herbivore_payload)
-        payload["name"] = "  RaBbIt "
         payload["edible_terrains"] = ["  GrAsS "]
 
-        # WHEN instantiating AttributesConfig
-        species = AttributesConfig(**payload)
+        # WHEN instantiating AttributesConfig and PopulationEntry
+        attrs = AttributesConfig(**payload)
+        entry = PopulationEntry(name="  RaBbIt ", count=5, attributes=attrs)
 
         # THEN name, guild, and edible_terrains are normalized
-        assert species.name == "rabbit"
-        assert species.guild == TrophicGuild.HERBIVORE
-        assert species.edible_terrains == ["grass"]
+        assert entry.name == "rabbit"
+        assert entry.attributes.guild == TrophicGuild.HERBIVORE
+        assert entry.attributes.edible_terrains == ["grass"]
 
     @pytest.mark.parametrize(
         ("field", "value"),
         [
-            ("name", "  "),
             ("color_rgb", (300, 0, 0)),
             ("attack_range", 0.0),
             ("mating_range", -1.0),
@@ -51,8 +50,8 @@ class TestAttributesConfigAndInteraction:
         field: str,
         value: Any,
     ) -> None:
-        """Invalid species parameters should raise ValidationError."""
-        # GIVEN a species payload with one invalid parameter
+        """Invalid attribute parameters should raise ValidationError."""
+        # GIVEN an attributes payload with one invalid parameter
         payload = dict(sample_herbivore_payload)
         payload[field] = value
 
@@ -95,14 +94,21 @@ class TestAttributesConfigAndInteraction:
     ) -> None:
         """PopulationEntry must provide either count or density_per_10k_cells, not both."""
         # GIVEN a valid AttributesConfig
-        species = AttributesConfig(**sample_herbivore_payload)
+        attrs = AttributesConfig(**sample_herbivore_payload)
 
-        # WHEN / THEN providing neither or both raises ValidationError
+        # WHEN / THEN blank name, neither sizing mode, or both raise ValidationError
+        with pytest.raises(ValidationError):
+            PopulationEntry(name="  ", count=5, attributes=attrs)
+
         with pytest.raises(ValidationError, match="exactly one"):
-            PopulationEntry(species=species)
+            PopulationEntry(name="rabbit", attributes=attrs)
 
         with pytest.raises(ValidationError, match="exactly one"):
-            PopulationEntry(count=10, density_per_10k_cells=5.0, species=species)
+            PopulationEntry(
+                name="rabbit", count=10, density_per_10k_cells=5.0, attributes=attrs
+            )
 
-        by_density = PopulationEntry(density_per_10k_cells=12.5, species=species)
+        by_density = PopulationEntry(
+            name="rabbit", density_per_10k_cells=12.5, attributes=attrs
+        )
         assert by_density.density_per_10k_cells == 12.5

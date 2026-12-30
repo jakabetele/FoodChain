@@ -13,7 +13,7 @@ from foodchain.schema.genetics import (
 )
 from foodchain.schema.population import PopulationSoA, Sex
 from foodchain.schema.simulation import FoodChainConfig
-from foodchain.schema.species import PopulationEntry, AttributesConfig
+from foodchain.schema.species import AttributesConfig, PopulationEntry
 from foodchain.schema.terrain import WorldFields
 from foodchain.utils.custom_logging import get_logger
 from foodchain.utils.rng import (

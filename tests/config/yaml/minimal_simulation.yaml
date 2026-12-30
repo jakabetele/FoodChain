@@ -39,9 +39,9 @@ map:
       is_water: false
 
 populations:
-  - count: 6
-    species:
-      name: "lion"
+  - name: "lion"
+    count: 6
+    attributes:
       guild: "carnivore"
       color_rgb: [255, 140, 0]
       attack_range: 3.0
@@ -69,9 +69,9 @@ populations:
         parental_investment: {mean: 0.5, std: 0.05, min_val: 0.1, max_val: 1.0}
         breeding_cooldown: {mean: 6.0, std: 1.0, min_val: 2.0, max_val: 14.0}
 
-  - count: 20
-    species:
-      name: "rabbit"
+  - name: "rabbit"
+    count: 20
+    attributes:
       guild: "herbivore"
       color_rgb: [220, 220, 225]
       attack_range: 1.5
